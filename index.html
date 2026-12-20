@@ -1,0 +1,4316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101216">
+<meta name="format-detection" content="telephone=no">
+<title>Ninebot Debug</title>
+<style>
+/* NinebotDebug · Web Bluetooth 移植版 —— 深色界面（对齐 Android 版配色） */
+:root {
+  --bg: #101216;
+  --surface: #191c22;
+  --surface-alt: #22262d;
+  --border: #2c313a;
+  --text: #f4f6fa;
+  --muted: #929baa;
+  --accent: #ee4b58;
+  --accent-dark: #c33a46;
+  --ink: #2a1014;
+  --error: #ff9f9f;
+  --ok: #63d68f;
+  --warn: #f0c464;
+  --radius: 16px;
+  --nav-h: 62px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  min-height: 100vh;
+}
+
+/* ------------------------------- 顶栏 ------------------------------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 14px) 18px 14px;
+  background: rgba(16, 18, 22, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.brand small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.4px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pill-idle { color: var(--muted); }
+.pill-linked { color: var(--warn); border-color: rgba(240, 196, 100, 0.3); background: rgba(240, 196, 100, 0.08); }
+.pill-ready { color: var(--ok); border-color: rgba(99, 214, 143, 0.3); background: rgba(99, 214, 143, 0.08); }
+
+/* ------------------------------- 布局 ------------------------------- */
+main {
+  padding: 16px 16px 24px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.page { display: none; }
+.page.active { display: block; animation: fade 0.16s ease-out; }
+
+@keyframes fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.card-sub {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.eyebrow {
+  margin: 22px 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+/* ------------------------------- 按钮 ------------------------------- */
+.btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  width: 100%;
+  cursor: pointer;
+  transition: background 0.12s, opacity 0.12s, transform 0.06s;
+}
+
+.btn:active:not(:disabled) { transform: scale(0.985); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:active:not(:disabled) { background: var(--accent-dark); }
+
+.btn-ghost { background: transparent; }
+
+.btn-quiet {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.btn-row .btn { flex: 1; }
+
+.btn + .note { margin-top: 10px; }
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.note-strong { color: var(--warn); }
+
+.note-error { color: var(--error); }
+
+/* ------------------------------- 车辆卡 ------------------------------- */
+.device-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.device-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4b525f;
+  flex: none;
+  box-shadow: 0 0 0 4px rgba(75, 82, 95, 0.16);
+}
+
+.device-dot.on {
+  background: var(--ok);
+  box-shadow: 0 0 0 4px rgba(99, 214, 143, 0.16);
+}
+
+.device-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-meta {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.kv:first-of-type { border-top: none; }
+.kv dt { color: var(--muted); margin: 0; flex: none; }
+.kv dd { margin: 0; text-align: right; font-weight: 600; word-break: break-all; }
+
+/* ------------------------------- 表单 ------------------------------- */
+label.field {
+  display: block;
+  margin-bottom: 12px;
+}
+
+label.field > span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+select, input[type="text"], input[type="number"], input[type="password"], input[type="url"] {
+  width: 100%;
+  appearance: none;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 11px 12px;
+  border-radius: 10px;
+}
+
+select {
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 12px) 50%;
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+  padding-right: 34px;
+}
+
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+input[type="color"] {
+  width: 100%;
+  height: 42px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+}
+
+.switch-row + .switch-row { border-top: 1px solid var(--border); }
+
+.switch-label { font-size: 14px; font-weight: 600; }
+.switch-hint { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+.switch {
+  position: relative;
+  width: 48px;
+  height: 28px;
+  flex: none;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.switch i {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #333944;
+  transition: background 0.16s;
+  pointer-events: none;
+}
+
+.switch i::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s;
+}
+
+.switch input:checked + i { background: var(--accent); }
+.switch input:checked + i::after { transform: translateX(20px); }
+
+/* ------------------------------- 底部导航 ------------------------------- */
+nav.tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  background: rgba(25, 28, 34, 0.96);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+nav.tabs button {
+  flex: 1;
+  appearance: none;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 10px 0 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+nav.tabs button svg { width: 21px; height: 21px; }
+nav.tabs button.active { color: var(--accent); }
+
+/* ------------------------------- OTA 面板 ------------------------------- */
+.ota-panel {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px);
+  z-index: 45;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  display: none;
+}
+
+.ota-panel.show { display: block; }
+
+.ota-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ota-percent { font-variant-numeric: tabular-nums; color: var(--accent); font-size: 17px; }
+
+.progress {
+  height: 7px;
+  border-radius: 999px;
+  background: #2a2f38;
+  overflow: hidden;
+  margin: 9px 0 7px;
+}
+
+.progress > i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent), #ff8a93);
+  transition: width 0.2s ease-out;
+}
+
+.ota-stage {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ota-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------- 日志 ------------------------------- */
+.log {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: #c6cedb;
+  background: #0c0e12;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.log:empty::before {
+  content: "暂无运行记录。";
+  color: var(--muted);
+}
+
+/* ------------------------------- 折叠区 ------------------------------- */
+details.block {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 16px 14px;
+  margin-bottom: 14px;
+}
+
+details.block > summary {
+  list-style: none;
+  padding: 13px 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+details.block > summary::-webkit-details-marker { display: none; }
+
+details.block > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.16s;
+  margin-right: 2px;
+}
+
+details.block[open] > summary::after { transform: rotate(-135deg); }
+
+/* ------------------------------- 弹窗 ------------------------------- */
+#modalHost {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(6, 7, 9, 0.62);
+  backdrop-filter: blur(3px);
+}
+
+#modalHost.show { display: flex; }
+
+.sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+  animation: sheet-in 0.2s ease-out;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(16px); opacity: 0.6; }
+  to { transform: none; opacity: 1; }
+}
+
+.sheet h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.sheet .sheet-sub {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.sheet .body { font-size: 13.5px; color: #dbe2ec; }
+.sheet .body p { margin: 0 0 10px; }
+.sheet .body ul { margin: 0 0 12px; padding-left: 18px; }
+.sheet .body li { margin-bottom: 6px; }
+
+.color-preview {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.monitor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.monitor div {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.monitor span {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.monitor strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------- 提示条 ------------------------------- */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 22px);
+  transform: translate(-50%, 16px);
+  z-index: 120;
+  max-width: 90vw;
+  background: rgba(34, 38, 45, 0.98);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 11px 16px;
+  border-radius: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+#toast.err { border-color: rgba(255, 159, 159, 0.5); color: #ffd9d9; }
+
+.badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(238, 75, 88, 0.14);
+  color: #ff9aa2;
+  border: 1px solid rgba(238, 75, 88, 0.3);
+}
+
+.badge-quiet {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+.hidden { display: none !important; }
+
+.credit {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.credit:first-of-type { border-top: none; }
+.credit span:last-child { color: var(--muted); font-size: 12px; }
+
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">Ninebot Debug<small id="brandSub">Web Bluetooth · Bluefy</small></div>
+  <span id="connPill" class="pill pill-idle">未连接</span>
+</header>
+
+<main>
+
+  <!-- ======================= 车辆 ======================= -->
+  <section id="page-vehicle" class="page active">
+
+    <div class="card">
+      <div class="device-head">
+        <i id="deviceDot" class="device-dot"></i>
+        <div style="min-width:0;flex:1">
+          <div id="deviceName" class="device-name">未选择车辆</div>
+          <div id="deviceMeta" class="device-meta">等待连接</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btnConnect" class="btn btn-primary">搜索并连接</button>
+        <button id="btnRescan" class="btn">重新扫描</button>
+      </div>
+      <div class="btn-row">
+        <button id="btnPair" class="btn btn-ghost" disabled>配对认证</button>
+        <button id="btnDisconnect" class="btn btn-quiet" disabled>断开</button>
+      </div>
+      <p class="note" style="margin-top:12px">
+        连接后先读取车辆身份，再点“配对认证”并在车辆按键上确认；认证成功之前所有刷写按钮保持禁用。
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">车型方案</div>
+      <p class="card-sub" id="profileHint">用于选择固件白名单与寄存器功能可用性。</p>
+      <label class="field" style="margin-bottom:0">
+        <span>固件型号方案</span>
+        <select id="profileSelect"></select>
+      </label>
+    </div>
+
+    <div class="eyebrow">诊断 · 固件侧功能</div>
+
+    <div class="card">
+      <button id="btnPBreath" class="btn">P 档呼吸灯颜色</button>
+      <div class="btn-row">
+        <button id="btnLightParking" class="btn">P 档灯效</button>
+        <button id="btnLightRunning" class="btn">行车灯</button>
+      </div>
+      <div class="btn-row">
+        <button id="btnPowerDiag" class="btn">功率诊断</button>
+        <button id="btnPowerPeak" class="btn">功率峰值与爆闪</button>
+      </div>
+      <div class="btn-row">
+        <button id="btnDisplayCap" class="btn">仪表显示修复</button>
+        <button id="btnThrottleFlash" class="btn">油门爆闪</button>
+      </div>
+      <p class="note" style="margin-top:12px">
+        这些寄存器只在已刷入对应功能固件时响应：F0 呼吸灯 / F1 灯效 / F2-F3 油门 / F4 功率诊断 / F5 功率峰值 / F7 显示修复。
+      </p>
+    </div>
+
+    <div class="card" id="mz3Card">
+      <div class="switch-row" style="padding-top:0">
+        <div>
+          <div class="switch-label">MZ3 30 速度显示切换</div>
+          <div class="switch-hint" id="mz3Hint">需要先刷入 MZ3 30 可控速度显示固件</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="mz3Toggle" disabled><i></i></label>
+      </div>
+      <p class="note" id="mz3Value">寄存器 0xFE 当前值：—</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">车机 Wi-Fi 信息 <span class="badge badge-quiet">只读</span></div>
+      <p class="card-sub">读取 TFT 仪表 SoftAP 的 SSID / 密码 / IP，便于自行连接。</p>
+      <button id="btnWifiInfo" class="btn">读取 Wi-Fi 信息</button>
+    </div>
+  </section>
+
+  <!-- ======================= 固件 ======================= -->
+  <section id="page-firmware" class="page">
+    <div class="card">
+      <div class="card-title">当前方案 <span id="fwProfileBadge" class="badge badge-quiet">MZMIX2024</span></div>
+      <p class="card-sub" id="fwProfileHint">刷写前会下载并校验内置固件的 SHA-256。</p>
+      <p class="note note-strong">刷写期间保持屏幕常亮、页面在前台，不要锁屏或切后台。</p>
+    </div>
+
+    <details class="block" open>
+      <summary>原厂恢复</summary>
+      <button id="btnDisStock" class="btn">DIS 原厂恢复</button>
+      <div class="btn-row">
+        <button id="btnTftStock" class="btn">TFT 原厂恢复</button>
+      </div>
+      <p class="note" style="margin-top:10px" id="stockHint"></p>
+    </details>
+
+    <details class="block" open>
+      <summary>解速与增强</summary>
+      <button id="btnDisSpeed" class="btn btn-primary">DIS 速度解锁</button>
+      <div id="thirdPartyNote" class="note note-strong" style="margin-top:8px"></div>
+      <div class="btn-row">
+        <button id="btnMz3Speed" class="btn">MZ3 可控速度固件</button>
+        <button id="btnF2zRescue" class="btn">F2z 救砖</button>
+      </div>
+    </details>
+
+    <details class="block">
+      <summary>视觉与菜单</summary>
+      <button id="btnTftEgg" class="btn">TFT 彩蛋 / 菜单固件</button>
+      <p class="note" style="margin-top:10px" id="tftHint"></p>
+    </details>
+
+    <details class="block">
+      <summary>本地文件刷写</summary>
+      <label class="field">
+        <span>选择固件文件（.bin）</span>
+        <input type="file" id="fileInput" accept=".bin,application/octet-stream" style="display:none">
+        <button id="btnPickFile" class="btn btn-ghost">选择本地固件文件</button>
+      </label>
+      <p class="note" id="fileNote">未选择文件。支持 DIS / TFT 固件，按所选目标板写入，不做任何改写。</p>
+      <div class="btn-row">
+        <button id="btnWriteDisFile" class="btn" disabled>写入为 DIS</button>
+        <button id="btnWriteTftFile" class="btn" disabled>写入为 TFT</button>
+      </div>
+      <p class="note note-strong" style="margin-top:10px">
+        本地文件不校验 SHA-256，写错目标板会导致仪表变砖，请自行确认固件来源。
+      </p>
+    </details>
+
+    <div class="eyebrow">运行记录</div>
+    <div class="card">
+      <div id="log" class="log"></div>
+      <div class="btn-row">
+        <button id="btnCopyLog" class="btn btn-quiet">复制记录</button>
+        <button id="btnClearLog" class="btn btn-quiet">清空</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= 设置 ======================= -->
+  <section id="page-settings" class="page">
+    <div class="card">
+      <div class="card-title">关于</div>
+      <dl>
+        <div class="kv"><dt>应用</dt><dd>Ninebot Debug</dd></div>
+        <div class="kv"><dt>版本</dt><dd>2.9.1 · Web 移植</dd></div>
+        <div class="kv"><dt>运行环境</dt><dd id="envInfo">检测中…</dd></div>
+        <div class="kv"><dt>原始项目</dt><dd><a href="https://github.com/EVWD1337/NinebotDebug" target="_blank" rel="noopener" style="color:#ee4b58;text-decoration:none">EVWD1337/NinebotDebug</a></dd></div>
+        <div class="kv"><dt>许可</dt><dd>MIT</dd></div>
+      </dl>
+      <p class="note" style="margin-top:12px">本页面是上述 Android 应用的 Web Bluetooth 移植版本，协议实现与固件白名单保持一致。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">固件源</div>
+      <p class="card-sub">内置固件从这里下载并用 SHA-256 校验；校验失败不会进入刷写流程。默认会依次尝试 jsDelivr、GitHub raw、fastly 三个镜像，也可以自己填地址。</p>
+      <label class="field">
+        <span>资源地址前缀</span>
+        <input type="url" id="firmwareBase" spellcheck="false">
+      </label>
+      <div class="btn-row">
+        <button id="btnSaveBase" class="btn">保存</button>
+        <button id="btnResetBase" class="btn btn-quiet">恢复默认</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">传输</div>
+      <div class="switch-row">
+        <div>
+          <div class="switch-label">超长帧自动分包</div>
+          <div class="switch-hint">单帧超过 180 字节时按字节流分包写入</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="chunkToggle" checked><i></i></label>
+      </div>
+      <div class="switch-row">
+        <div>
+          <div class="switch-label">DIS 224B 高速包</div>
+          <div class="switch-hint">需要 MTU ≥ 240；iOS 通常协商 185，开启后可能写入失败</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="fastToggle"><i></i></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">本机配对密钥</div>
+      <p class="card-sub">认证成功后可保存密钥；下次连接可直接认证，不必再按车辆按键。</p>
+      <dl>
+        <div class="kv"><dt>已保存密钥</dt><dd id="keyInfo">无</dd></div>
+      </dl>
+      <div class="btn-row">
+        <button id="btnSaveKey" class="btn" disabled>保存当前密钥</button>
+        <button id="btnDropKey" class="btn btn-quiet">删除</button>
+      </div>
+      <p class="note" style="margin-top:10px">密钥仅存放在本页面的 localStorage，明文保存，与 Android 版 Keystore 保护级别不同。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">免责声明</div>
+      <div class="body" style="font-size:13px;color:#c6cedb">
+        <p>刷写固件会修改车辆的控制器与仪表固件，可能导致车辆无法启动、功能异常、失去保修，甚至造成人身伤害或违反当地上路法规。</p>
+        <p>所有操作均由你自行判断并承担后果。请确认车辆处于稳定停放状态、电量充足，刷写过程中不要断电、不要离开车辆、不要锁屏。</p>
+        <p>本页面不做任何车辆数据上传；固件从公开源下载后在本机校验并直接写入。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabs">
+  <button data-tab="vehicle" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="17" r="3"/><circle cx="17" cy="17" r="3"/><path d="M9.5 17h3.5l3-7h-3.5"/><path d="M12.5 10H9"/></svg>
+    车辆
+  </button>
+  <button data-tab="firmware">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10"/><path d="M8.5 9.5 12 13l3.5-3.5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+    固件
+  </button>
+  <button data-tab="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>
+    设置
+  </button>
+</nav>
+
+<div id="otaPanel" class="ota-panel">
+  <div class="ota-head">
+    <span id="otaTitle">正在刷写</span>
+    <span id="otaPercent" class="ota-percent">0%</span>
+  </div>
+  <div class="progress"><i id="otaBar"></i></div>
+  <div id="otaStage" class="ota-stage">准备中…</div>
+  <div class="ota-meta">
+    <span id="otaCount">0 / 0</span>
+    <span id="otaEta">剩余 --:--</span>
+  </div>
+</div>
+
+<div id="modalHost"><div id="modal" class="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+/* =============================================================================
+ *  NinebotDebug · Web Bluetooth 移植版 —— 协议与密码学层
+ *  移植自 EVWD1337/NinebotDebug（MIT）：
+ *    NinebotEncryption2.java / NinebotTea.java / EncryptedNotificationBuffer.java
+ *    LightingProtocol.java / ThrottleLightingProtocol.java / PowerPeakProtocol.java
+ *    PowerDiagnosticProtocol.java / DisplayCapProtocol.java / PBreathProtocol.java
+ *    VehicleModelCatalog.java
+ *  本文件不依赖 DOM，可在 Node 中直接做向量测试。
+ * ========================================================================== */
+'use strict';
+
+/* ------------------------------ 字节工具 ------------------------------ */
+function hexBytes(hex) {
+  const out = new Uint8Array(hex.length >> 1);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.substr(i * 2, 2), 16);
+  }
+  return out;
+}
+function bytesHex(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += (bytes[i] & 0xff).toString(16).padStart(2, '0');
+  return s;
+}
+function concatBytes() {
+  let len = 0;
+  for (let i = 0; i < arguments.length; i++) len += arguments[i].length;
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (let i = 0; i < arguments.length; i++) {
+    out.set(arguments[i], off);
+    off += arguments[i].length;
+  }
+  return out;
+}
+/** 对应 Java 里 ascii()：非 ASCII 字符退化为 '?'。 */
+function asciiBytes(value) {
+  const text = value == null ? '' : String(value);
+  const out = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    out[i] = code <= 0x7f ? code : 0x3f;
+  }
+  return out;
+}
+function paddedTo(source, len) {
+  const out = new Uint8Array(len);
+  out.set(source.subarray(0, Math.min(source.length, len)), 0);
+  return out;
+}
+function xorBytes(left, right) {
+  const out = new Uint8Array(left.length);
+  for (let i = 0; i < out.length; i++) out[i] = left[i] ^ right[i];
+  return out;
+}
+function readIntLE(data, off) {
+  return (data[off] | (data[off + 1] << 8) | (data[off + 2] << 16) | (data[off + 3] << 24)) | 0;
+}
+function writeIntLE(data, off, value) {
+  data[off] = value & 0xff;
+  data[off + 1] = (value >>> 8) & 0xff;
+  data[off + 2] = (value >>> 16) & 0xff;
+  data[off + 3] = (value >>> 24) & 0xff;
+}
+function readU16LE(data, off) {
+  return (data[off] & 0xff) | ((data[off + 1] & 0xff) << 8);
+}
+function readS16LE(data, off) {
+  return (readU16LE(data, off) << 16) >> 16;
+}
+function readU32LE(data, off) {
+  return ((data[off] & 0xff) | ((data[off + 1] & 0xff) << 8) |
+    ((data[off + 2] & 0xff) << 16) | ((data[off + 3] & 0xff) << 24)) >>> 0;
+}
+function sleep(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+/* ------------------------------ AES-128 ECB ------------------------------ */
+/* 同步 AES-128 分组加密（NoPadding），对应 Java 的 AES/ECB/NoPadding。 */
+const AES_SBOX = new Uint8Array([
+  0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+  0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+  0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+  0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+  0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+  0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+  0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+  0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+  0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+  0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+  0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+  0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+  0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+  0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+  0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+  0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16
+]);
+const AES_RCON = [0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36];
+
+function aesXtime(a) {
+  return ((a << 1) ^ ((a & 0x80) ? 0x1b : 0)) & 0xff;
+}
+
+function Aes128(key) {
+  this.w = new Uint8Array(176);
+  this.w.set(key.subarray(0, 16), 0);
+  let rcon = 0;
+  for (let i = 16; i < 176; i += 4) {
+    let t0 = this.w[i - 4], t1 = this.w[i - 3], t2 = this.w[i - 2], t3 = this.w[i - 1];
+    if (i % 16 === 0) {
+      const tmp = t0;
+      t0 = AES_SBOX[t1] ^ AES_RCON[rcon++];
+      t1 = AES_SBOX[t2];
+      t2 = AES_SBOX[t3];
+      t3 = AES_SBOX[tmp];
+    }
+    this.w[i] = this.w[i - 16] ^ t0;
+    this.w[i + 1] = this.w[i - 15] ^ t1;
+    this.w[i + 2] = this.w[i - 14] ^ t2;
+    this.w[i + 3] = this.w[i - 13] ^ t3;
+  }
+  this.s = new Uint8Array(16);
+}
+Aes128.prototype.encryptBlock = function (input, out) {
+  const s = this.s, w = this.w;
+  for (let i = 0; i < 16; i++) s[i] = input[i] ^ w[i];
+  for (let round = 1; round < 10; round++) {
+    for (let i = 0; i < 16; i++) s[i] = AES_SBOX[s[i]];
+    // ShiftRows
+    for (let r = 1; r < 4; r++) {
+      for (let n = 0; n < r; n++) {
+        const t = s[r];
+        s[r] = s[r + 4]; s[r + 4] = s[r + 8]; s[r + 8] = s[r + 12]; s[r + 12] = t;
+      }
+    }
+    // MixColumns
+    for (let c = 0; c < 4; c++) {
+      const i = c * 4;
+      const a0 = s[i], a1 = s[i + 1], a2 = s[i + 2], a3 = s[i + 3];
+      const x0 = aesXtime(a0), x1 = aesXtime(a1), x2 = aesXtime(a2), x3 = aesXtime(a3);
+      s[i] = x0 ^ x1 ^ a1 ^ a2 ^ a3;
+      s[i + 1] = a0 ^ x1 ^ x2 ^ a2 ^ a3;
+      s[i + 2] = a0 ^ a1 ^ x2 ^ x3 ^ a3;
+      s[i + 3] = a0 ^ a1 ^ a2 ^ x3 ^ x0;
+    }
+    const off = round * 16;
+    for (let i = 0; i < 16; i++) s[i] ^= w[off + i];
+  }
+  for (let i = 0; i < 16; i++) s[i] = AES_SBOX[s[i]];
+  for (let r = 1; r < 4; r++) {
+    for (let n = 0; n < r; n++) {
+      const t = s[r];
+      s[r] = s[r + 4]; s[r + 4] = s[r + 8]; s[r + 8] = s[r + 12]; s[r + 12] = t;
+    }
+  }
+  for (let i = 0; i < 16; i++) out[i] = s[i] ^ w[160 + i];
+};
+
+function aesBlock(keySchedule, block) {
+  const out = new Uint8Array(16);
+  keySchedule.encryptBlock(block, out);
+  return out;
+}
+
+/* ------------------------------ SHA-1 ------------------------------ */
+function sha1(data) {
+  const ml = data.length * 8;
+  const withOne = data.length + 1;
+  const total = (((withOne + 8) + 63) >> 6) << 6;
+  const msg = new Uint8Array(total);
+  msg.set(data, 0);
+  msg[data.length] = 0x80;
+  // 末尾 8 字节为“大端”比特长度
+  msg[total - 1] = ml & 0xff;
+  msg[total - 2] = (ml >>> 8) & 0xff;
+  msg[total - 3] = (ml >>> 16) & 0xff;
+  msg[total - 4] = (ml >>> 24) & 0xff;
+  msg[total - 5] = Math.floor(ml / 0x100000000) & 0xff;
+  msg[total - 6] = Math.floor(ml / 0x10000000000) & 0xff;
+  msg[total - 7] = Math.floor(ml / 0x1000000000000) & 0xff;
+  msg[total - 8] = Math.floor(ml / 0x100000000000000) & 0xff;
+
+  let h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+  const w = new Int32Array(80);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) {
+      w[i] = (msg[off + i * 4] << 24) | (msg[off + i * 4 + 1] << 16) |
+        (msg[off + i * 4 + 2] << 8) | msg[off + i * 4 + 3];
+    }
+    for (let i = 16; i < 80; i++) {
+      const x = w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16];
+      w[i] = (x << 1) | (x >>> 31);
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4;
+    for (let i = 0; i < 80; i++) {
+      let f, k;
+      if (i < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
+      else if (i < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+      else if (i < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+      else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+      const temp = (((a << 5) | (a >>> 27)) + f + e + k + w[i]) | 0;
+      e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = temp;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0;
+    h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+  }
+  const out = new Uint8Array(20);
+  // SHA-1 摘要在每个 32 位字内按大端输出
+  const words = [h0, h1, h2, h3, h4];
+  for (let wordIndex = 0; wordIndex < 5; wordIndex++) {
+    const value = words[wordIndex];
+    out[wordIndex * 4] = (value >>> 24) & 0xff;
+    out[wordIndex * 4 + 1] = (value >>> 16) & 0xff;
+    out[wordIndex * 4 + 2] = (value >>> 8) & 0xff;
+    out[wordIndex * 4 + 3] = value & 0xff;
+  }
+  return out;
+}
+
+/* ------------------------------ MD5 ------------------------------ */
+const MD5_S = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+  5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+  4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+  6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+const MD5_K = (function () {
+  const k = new Int32Array(64);
+  for (let i = 0; i < 64; i++) k[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+  return k;
+})();
+function md5(data) {
+  const ml = data.length * 8;
+  const total = ((((data.length + 1) + 8) + 63) >> 6) << 6;
+  const msg = new Uint8Array(total);
+  msg.set(data, 0);
+  msg[data.length] = 0x80;
+  writeIntLE(msg, total - 8, ml | 0);
+  writeIntLE(msg, total - 4, Math.floor(ml / 4294967296) | 0);
+
+  let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+  const m = new Int32Array(16);
+  for (let off = 0; off < total; off += 64) {
+    for (let i = 0; i < 16; i++) m[i] = readIntLE(msg, off + i * 4);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+      else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+      F = (F + A + MD5_K[i] + m[g]) | 0;
+      A = D; D = C; C = B;
+      B = (B + ((F << MD5_S[i]) | (F >>> (32 - MD5_S[i])))) | 0;
+    }
+    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+  }
+  const out = new Uint8Array(16);
+  writeIntLE(out, 0, a0); writeIntLE(out, 4, b0);
+  writeIntLE(out, 8, c0); writeIntLE(out, 12, d0);
+  return out;
+}
+
+/* ------------------------------ Ninebot TEA ------------------------------ */
+const TEA_DEFAULT_KEY = new Uint8Array([
+  0xFE, 0x80, 0x1C, 0xB2, 0xD1, 0xEF, 0x41, 0xA6,
+  0xA4, 0x17, 0x31, 0xF5, 0xA0, 0x68, 0x24, 0xF0
+]);
+const TEA_DELTA = 0x9E3779B9;
+const TEA_ROUNDS = 32;
+
+function teaInitialKey() {
+  const key = new Int32Array(4);
+  for (let i = 0; i < 4; i++) key[i] = readIntLE(TEA_DEFAULT_KEY, i * 4);
+  return key;
+}
+function teaUpdateKey(key) {
+  const result = new Int32Array(4);
+  for (let index = 0; index < 4; index++) {
+    const value = key[index];
+    let updated = 0;
+    for (let byteIndex = 0; byteIndex < 4; byteIndex++) {
+      const source = (value >>> (byteIndex * 8)) & 0xff;
+      const transformed = (source + index * 4 + byteIndex) & 0xff;
+      updated |= transformed << (byteIndex * 8);
+    }
+    result[index] = updated;
+  }
+  return result;
+}
+function teaChecksum(data, length) {
+  let sum = 0;
+  for (let offset = 0; offset < length; offset += 4) sum = (sum + readIntLE(data, offset)) | 0;
+  const folded = ((sum >>> 16) & 0xffff) | ((sum & 0xffff) << 16);
+  return ~folded;
+}
+function teaPutChecksumAndPad(input) {
+  let aligned = (input.length + 3) & ~3;
+  if ((aligned & 7) === 0) aligned += 4;
+  const data = new Uint8Array(aligned);
+  data.set(input.subarray(0, input.length), 0);
+  const checksum = teaChecksum(data, data.length);
+  const out = new Uint8Array(data.length + 4);
+  out.set(data, 0);
+  writeIntLE(out, out.length - 4, checksum);
+  return out;
+}
+function teaEncrypt(input) {
+  const padded = teaPutChecksumAndPad(input);
+  const out = new Uint8Array(padded.length);
+  let key = teaInitialKey();
+  const previous = new Uint8Array(8);
+  let processed = 0;
+  for (let offset = 0; offset < padded.length; offset += 8) {
+    if (processed === 1024) { key = teaUpdateKey(key); processed = 0; }
+    let y = readIntLE(padded, offset) ^ readIntLE(previous, 0);
+    let z = readIntLE(padded, offset + 4) ^ readIntLE(previous, 4);
+    let sum = 0;
+    for (let round = 0; round < TEA_ROUNDS; round++) {
+      sum = (sum + TEA_DELTA) | 0;
+      y = (y + ((((z << 4) + key[0]) ^ (z + sum) ^ ((z >>> 5) + key[1])))) | 0;
+      z = (z + ((((y << 4) + key[2]) ^ (y + sum) ^ ((y >>> 5) + key[3])))) | 0;
+    }
+    writeIntLE(out, offset, y);
+    writeIntLE(out, offset + 4, z);
+    previous.set(out.subarray(offset, offset + 8), 0);
+    processed += 8;
+  }
+  return out;
+}
+function teaDecrypt(input) {
+  if (input.length === 0 || input.length % 8 !== 0) {
+    throw new Error('加密固件长度必须是 8 的倍数');
+  }
+  const plain = new Uint8Array(input.length);
+  let key = teaInitialKey();
+  const previous = new Uint8Array(8);
+  let processed = 0;
+  for (let offset = 0; offset < input.length; offset += 8) {
+    if (processed === 1024) { key = teaUpdateKey(key); processed = 0; }
+    let y = readIntLE(input, offset);
+    let z = readIntLE(input, offset + 4);
+    let sum = (TEA_DELTA * TEA_ROUNDS) | 0;
+    for (let round = 0; round < TEA_ROUNDS; round++) {
+      z = (z - ((((y << 4) + key[2]) ^ (y + sum) ^ ((y >>> 5) + key[3])))) | 0;
+      y = (y - ((((z << 4) + key[0]) ^ (z + sum) ^ ((z >>> 5) + key[1])))) | 0;
+      sum = (sum - TEA_DELTA) | 0;
+    }
+    writeIntLE(plain, offset, y ^ readIntLE(previous, 0));
+    writeIntLE(plain, offset + 4, z ^ readIntLE(previous, 4));
+    previous.set(input.subarray(offset, offset + 8), 0);
+    processed += 8;
+  }
+  const expected = readIntLE(plain, plain.length - 4);
+  const actual = teaChecksum(plain, plain.length - 4);
+  if (expected !== actual) throw new Error('Ninebot TEA 校验和不匹配');
+  return plain.subarray(0, plain.length - 4);
+}
+
+/* ------------------------------ Encryption2 ------------------------------ */
+const ENC2_APK_CONSTANT = hexBytes('97CFB802844143DE56002B3B34780A5D');
+
+function NinebotEncryption2(bluetoothName) {
+  const ascii = asciiBytes(bluetoothName);
+  this.first16 = new Uint8Array(16);
+  this.first16.set(ascii.subarray(0, Math.min(16, ascii.length)), 0);
+  this.fallbackPassword = ascii.length > 16
+    ? ascii.subarray(ascii.length - 16, ascii.length).slice()
+    : this.first16.slice();
+  const digest = sha1(concatBytes(this.first16, ENC2_APK_CONSTANT));
+  this.initialMask = aesBlock(
+    new Aes128(digest.subarray(0, 16)),
+    ENC2_APK_CONSTANT
+  );
+  this.sessionKey = null;
+  this.authParameter = null;
+}
+NinebotEncryption2.prototype.establish = function (password16, auth16) {
+  if (!password16 || password16.length !== 16) throw new Error('password 必须为 16 字节');
+  if (!auth16 || auth16.length !== 16) throw new Error('auth 必须为 16 字节');
+  this.sessionKey = new Aes128(sha1(concatBytes(password16, auth16)).subarray(0, 16));
+  this.authParameter = auth16.slice();
+};
+NinebotEncryption2.prototype.establishPairing = function (auth16) {
+  this.establish(this.fallbackPassword, auth16);
+};
+NinebotEncryption2.prototype.encryptInitial = function (plain) {
+  if (!(plain.length >= 3 && plain[0] === 0x5a && plain[1] === 0xa5)) {
+    throw new Error('非法的 Ninebot 明文帧');
+  }
+  const body = new Uint8Array(plain.length - 3);
+  let sum = 0;
+  for (let i = 3; i < plain.length; i++) {
+    const value = plain[i] & 0xff;
+    body[i - 3] = value ^ this.initialMask[(i - 3) & 15];
+    sum = (sum + value) & 0xffff;
+  }
+  const complemented = (~sum) & 0xffff;
+  return concatBytes(plain.subarray(0, 3), body,
+    new Uint8Array([0, 0, complemented & 0xff, (complemented >>> 8) & 0xff, 0, 0]));
+};
+NinebotEncryption2.prototype.decryptInitial = function (wire) {
+  if (wire.length < 9) throw new Error('Encryption2 初始帧过短');
+  const plain = wire.subarray(0, wire.length - 6).slice();
+  for (let i = 3; i < plain.length; i++) plain[i] ^= this.initialMask[(i - 3) & 15];
+  return plain;
+};
+NinebotEncryption2.prototype.nonce = function (counter) {
+  const nonce = new Uint8Array(13);
+  nonce[2] = (counter >>> 8) & 0xff;
+  nonce[3] = counter & 0xff;
+  nonce.set(this.authParameter.subarray(0, 8), 4);
+  return nonce;
+};
+NinebotEncryption2.prototype.counterXor = function (counter, body) {
+  const nonce = this.nonce(counter);
+  const out = new Uint8Array(body.length);
+  for (let offset = 0, blockIndex = 1; offset < body.length; offset += 16, blockIndex++) {
+    const block = new Uint8Array(16);
+    block[0] = 1;
+    block.set(nonce, 1);
+    block[15] = blockIndex & 0xff;
+    const mask = aesBlock(this.sessionKey, block);
+    const count = Math.min(16, body.length - offset);
+    for (let i = 0; i < count; i++) out[offset + i] = body[offset + i] ^ mask[i];
+  }
+  return out;
+};
+NinebotEncryption2.prototype.mac = function (counter, plain) {
+  const nonce = this.nonce(counter);
+  const block = new Uint8Array(16);
+  block[0] = 0x59;
+  block.set(nonce, 1);
+  block[15] = (plain.length - 3) & 0xff;
+  let state = aesBlock(this.sessionKey, block);
+
+  state = aesBlock(this.sessionKey, xorBytes(state, paddedTo(plain.subarray(0, 3), 16)));
+  for (let offset = 3; offset < plain.length; offset += 16) {
+    const bodyBlock = paddedTo(plain.subarray(offset, Math.min(offset + 16, plain.length)), 16);
+    state = aesBlock(this.sessionKey, xorBytes(state, bodyBlock));
+  }
+  block[0] = 1;
+  block[15] = 0;
+  const mask = aesBlock(this.sessionKey, block);
+  const tag = new Uint8Array(4);
+  for (let i = 0; i < 4; i++) tag[i] = state[i] ^ mask[i];
+  return tag;
+};
+NinebotEncryption2.prototype.encryptFrame = function (counter, plain) {
+  if (!this.sessionKey || !this.authParameter) throw new Error('Encryption2 会话尚未建立');
+  if (!(plain.length >= 3 && plain[0] === 0x5a && plain[1] === 0xa5)) {
+    throw new Error('非法的 Ninebot 明文帧');
+  }
+  if (counter < 1 || counter > 0xffff) throw new Error('Encryption2 计数器越界');
+  const body = this.counterXor(counter, plain.subarray(3));
+  const mac = this.mac(counter, plain);
+  return concatBytes(plain.subarray(0, 3), body, mac,
+    new Uint8Array([(counter >>> 8) & 0xff, counter & 0xff]));
+};
+NinebotEncryption2.prototype.decryptFrame = function (wire) {
+  if (!this.sessionKey || !this.authParameter) throw new Error('Encryption2 会话尚未建立');
+  if (wire.length < 9) throw new Error('Encryption2 帧过短');
+  const counter = ((wire[wire.length - 2] & 0xff) << 8) | (wire[wire.length - 1] & 0xff);
+  const body = this.counterXor(counter, wire.subarray(3, wire.length - 6));
+  const plain = concatBytes(wire.subarray(0, 3), body);
+  const expected = this.mac(counter, plain);
+  let valid = true;
+  for (let i = 0; i < 4; i++) valid = valid && expected[i] === wire[wire.length - 6 + i];
+  return { counter: counter, valid: valid, plain: plain };
+};
+
+/* ---------------------- 通知流分帧（EncryptedNotificationBuffer） ---------------------- */
+function EncryptedNotificationBuffer() {
+  this.buffer = new Uint8Array(0);
+}
+EncryptedNotificationBuffer.prototype.reset = function () {
+  this.buffer = new Uint8Array(0);
+};
+EncryptedNotificationBuffer.prototype.append = function (value) {
+  const all = concatBytes(this.buffer, value);
+  const frames = [];
+  let offset = 0;
+  while (all.length - offset >= 3) {
+    if (all[offset] !== 0x5a || all[offset + 1] !== 0xa5) { offset++; continue; }
+    const wireLength = (all[offset + 2] & 0xff) + 13;
+    if (all.length - offset < wireLength) break;
+    frames.push(all.subarray(offset, offset + wireLength).slice());
+    offset += wireLength;
+  }
+  this.buffer = offset < all.length ? all.subarray(offset).slice() : new Uint8Array(0);
+  return frames;
+};
+
+/* ------------------------------ 车型表 ------------------------------ */
+const VEHICLE_MODELS = (function () {
+  const map = new Map();
+  function add(code, name) {
+    const key = code.toUpperCase();
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(name);
+  }
+  /* ===== 手动维护区：修改四位代号或车型名称只需要改这里 ===== */
+  add('2PDE', 'MzMIX 2025');
+  add('2PDA', 'MzMAX 2025');
+  add('0WDA', 'MzMIX 2024');
+  add('2PDD', 'Mz110');
+  add('2VDA', 'MMAX110 Mk2');
+  add('2PDA', 'MMAX2 110P');
+  add('1RDA', 'MMAX2 110P');
+  add('1RDF', 'MMAX2 110P EVA');
+  add('N4DE', 'Dz110P');
+  add('N4DI', 'Dz110P Mk2');
+  add('1PDB', 'Kz110');
+  add('0KDK', 'F2z110 MAX');
+  add('0MDA', 'Cz90');
+  add('26DA', 'Fz1 60');
+  add('36DC', 'FZ330');
+  add('36DB', 'Fz3 110');
+  add('3QDB', 'Fz5 110');
+  add('4LDA', 'Mz3 30');
+  add('4LDB', 'Mz3 30闪骑');
+  add('2HDC', 'N3 70c');
+  /* ===== 手动维护区结束 ===== */
+  return map;
+})();
+
+const VehicleModelCatalog = {
+  find: function (advertisedSerial) {
+    const serial = (advertisedSerial == null ? '' : String(advertisedSerial)).trim().toUpperCase();
+    if (serial.length < 4) return null;
+    const names = VEHICLE_MODELS.get(serial.substring(0, 4));
+    if (!names || names.length === 0) return null;
+    return { code: serial.substring(0, 4), displayName: names.join(' / ') };
+  },
+  displayName: function (serial) {
+    const match = this.find(serial);
+    return match ? match.displayName : null;
+  },
+  scanLabel: function (serial) {
+    const match = this.find(serial);
+    return match ? match.displayName + ' (' + match.code + ')' : null;
+  },
+  isKnownSerial: function (serial) {
+    const text = (serial == null ? '' : String(serial)).trim().toUpperCase();
+    if (!/^[A-Z0-9]{14,15}$/.test(text)) return false;
+    return VEHICLE_MODELS.has(text.substring(0, 4));
+  }
+};
+
+/* ------------------------------ 固件型号方案 ------------------------------ */
+const PROFILE = {
+  MZMIX2024: 'MZMIX2024',
+  MZMAX2025: 'MZMAX2025',
+  MZ3_30: 'MZ3 30',
+  FZ330: 'FZ330',
+  FZ3_110: 'Fz3 110',
+  MMAX2_110P: 'Mmax2 110P',
+  MMAX110_MK2: 'MMax110MK2',
+  MZMIX25: 'MZ MIX 25',
+  F2Z_110: 'F2z 110',
+  F2Z_110MAX: 'F2z 110 Max',
+  CZ90: 'Cz90',
+  NZMIX: 'NZMIX',
+  F90M: 'F90M / 老款 FZMix',
+  VZMIX: 'VZ MIX',
+  MZ1_30: 'MZ1 30'
+};
+const PROFILE_ORDER = [
+  PROFILE.MZMIX2024, PROFILE.MZMAX2025, PROFILE.MZ3_30, PROFILE.FZ330, PROFILE.FZ3_110,
+  PROFILE.MMAX2_110P, PROFILE.MMAX110_MK2, PROFILE.MZMIX25, PROFILE.F2Z_110,
+  PROFILE.F2Z_110MAX, PROFILE.CZ90, PROFILE.NZMIX, PROFILE.F90M, PROFILE.VZMIX, PROFILE.MZ1_30
+];
+
+/** 内置推荐固件资产表：文件名 / SHA-256 / 文件字节数。 */
+const ASSETS = {
+  DIS_STOCK: { file: 'DIS_WMDLB25FKA0960_v601_blueEncrypt.bin', sha: '7b1fe3e991e46bd17ae0f5bfd817efcaa00b94a4c895b58752c1e3742321e6f5', size: 385024 },
+  DIS_SPEED: { file: 'DIS_WMDLB25FKA0960_v601_speed.bin', sha: '896707acff852ba2c8902ad6c9b424690130e72b3b2f5094ea0f0b3939b99973', size: 385024 },
+  DIS_LIGHTING: { file: 'DIS_v601_v4_Lighting_BLE_v14_Settings_TFT_R4_blueEncrypt.bin', sha: '77c36de59ecd2dcea6e660bf70fddbd4611982922536879fa5ba96feeff4fd5c', size: 392968 },
+  MZ3_ORIGINAL: { file: 'MZ3_30_original.bin', sha: '05ce8df3d7e987291254e627da1e5dcac31f27fdbb03bb125ce5d23c099cd1ac', size: 418104 },
+  MZ3_SPEED: { file: 'MZ3_30_speed.bin', sha: '120cae28f60ea52fcf0f595800867916f84127822aebfc741eb09438649a6d24', size: 418104 },
+  MZ3_TOGGLE: { file: 'MZ3_30_speed_toggle.bin', sha: '2525ee29e400560ed312f5c793b0e392b3385cfd13959441069f72be44a22919', size: 418160 },
+  MZ3_TFT_STOCK: { file: 'MZ3_30_TFT_v607_stock.bin', sha: '3b5a729d2f7977b278bd0588fa9f93934cd593255ccc00df68ff369f127c4034', size: 4019008 },
+  MZ3_TFT_EGG: { file: 'MZ3_30_TFT_v607_egg.bin', sha: '7f2810f16761186f21523a213d3c5a3bdf3430c1408f0dd57ff5a4ada0223d93', size: 3891272 },
+  FZ330_STOCK: { file: 'FZ330_DIS_61358_stock.bin', sha: '87b9c481a582a1d8f7ee98728470778fda569b98ef75d44415e075ffdbc2d86d', size: 404728 },
+  FZ330_SPEED: { file: 'FZ330_DIS_61358_speed_v4.bin', sha: '911364703f9833233b3b25f21ce02428cae53942d85f029fe1f1bcb85bf0f7f0', size: 404728 },
+  FZ3_STOCK: { file: 'FZ3_110_DIS_v14_1_11_stock.bin', sha: '6517df9504977b51fd071415f57978ce337fef766abdae7f0cdf4d25277c25d4', size: 412776 },
+  FZ3_SPEED: { file: 'FZ3_110_DIS_v14_1_11_speed.bin', sha: '50e9ca9994b63bfc79838fe1b64b61970be5cf5f5dddf9264849f0616ccc720e', size: 412776 },
+  MMAX2_STOCK: { file: 'MMAX2_110P_stock.bin', sha: '412b037f2ddc043316cfb90625535be7cca685c630ff4b65d0d29f38c536d28c', size: 431312 },
+  MMAX2_SPEED: { file: 'MMAX2_110P_speed.bin', sha: '0e463517e5e06d547525681e459807b21bc81496dd5c38d7d322e5e330a82641', size: 431312 },
+  MMAX110_MK2_STOCK: { file: 'MMAX110_MK2_stock.bin', sha: 'ebfda3f868fcdd394e24c63cf28a8d69da78b1d9cd8ca5d5e1b7e5a50c9cbb86', size: 434656 },
+  MZMIX25_STOCK: { file: 'MZMIX25_stock.bin', sha: '10c06f9fb2fafeeefa9d6b5b5f2a23a571afa5b0392d961de9343c7299b835fe', size: 412736 },
+  MZMIX25_SPEED: { file: 'MZMIX25_speed.bin', sha: 'c0023c8fbddc0ad9cc258203511becc8228633adf437f8a322c0b1369bc519bc', size: 412736 },
+  MZMAX2025_CANDIDATE: { file: 'MZMAX2025_DIS_candidate.bin', sha: '1193810dc6e84fab9ebcdbff7bb91c771389c7f80ccad8a0d03e89953274480b', size: 412736 },
+  MZMIX_TFT_STOCK: { file: 'TFT_Z019CYX25E8C8297_v341_blueEncrypt.bin', sha: '6610f143cc2c11b0ede7815db923e775f0751aea42653995b7eb063c02583bfa', size: 1791280 },
+  MZMIX_TFT_MENU: { file: 'TFT_Z019CYX25E8C8297_v341_practical_v19_4_blueEncrypt.bin', sha: 'f18b363b4e31bec5e6acc3a830b90d7d8941900da47ac7914f30b1b695bedd76', size: 1812784 },
+  F2Z_TFT: { file: 'F2Z_110MAX_TFT_v342.bin', sha: '65973f1858607d63f0a0f2e98580fcb1f835e1afc5280c5bcfcae788775acfc1', size: 1791552 },
+  F2Z_STOCK: { file: 'F2Z_DIS_v865_stock.bin', sha: '67550fb0783ce6d202b0437d656d4a0c5049b34d567785166303061c66bea9d4', size: 412840 },
+  F2Z_RESCUE: { file: 'F2Z_DIS_v865_rescue.bin', sha: '3737f0a709b95820035c4f44ec458784eaab8545e5068dded0aa653a5baf72c9', size: 412840 },
+  F2Z_SPEED: { file: 'F2Z_DIS_v865_25.bin', sha: '8ada27246f41818f41cc9333c0eff4798119b578fa7abb0e6c61165f21861672', size: 412840 },
+  F2ZMAX_STOCK: { file: 'F2Z_110MAX_DIS_2401_stock.bin', sha: 'd75f06bab03a5d5c774066b00f5dfb3878c66dee5dfe8e1d795459dbad4740f2', size: 423320 },
+  F2ZMAX_SPEED: { file: 'F2Z_110MAX_DIS_2401_speed.bin', sha: '30f8b20f906e0fbe3b8988970099cb7aa4873ebe4c53358f57671ee8e0fb37e0', size: 423320 },
+  CZ90_STOCK: { file: 'CZ90_DIS_v1323_stock.bin', sha: '9d214c1871fc2f4217e8e72eb7333d0ec6d1dfb6f70e89661e22c0fe2106c88d', size: 438024 },
+  CZ90_SPEED: { file: 'CZ90_DIS_v1323_speed.bin', sha: '657e0498c52c3b9372eb41b84afc8543b04ec82545c63aaaa23d6df0c9bae927', size: 438024 },
+  NZMIX_STOCK: { file: 'NZMIX_DIS_v314_stock.bin', sha: '3ac421aebd2fadc6026a8daa559b51108f7b76c91d9940c55c7da5866c98d380', size: 102408 },
+  NZMIX_DISPLAY: { file: 'NZMIX_DIS_v314_displayv4.bin', sha: 'd074a84e0ce663bb2f620964222ac7c4d69b177df6d53a136374b70f42503d67', size: 102408 },
+  NZMIX_BOOST: { file: 'NZMIX_DIS_ThirdParty_PurpleStrobe.bin', sha: '6066979f355701cf663248c2269c828cb62013d2e1369154fe588c48b19c8747', size: 102408 },
+  F90M_STOCK: { file: 'F90M_DIS_v2_5_11_stock.bin', sha: 'f81b55eac73154d1d172dd04fd499adad5d2af99d95bb5639476117db5721e17', size: 103688 },
+  F90M_SPEED: { file: 'F90M_DIS_v2_5_11_speed.bin', sha: 'a55c25797249abb41282b1095c1d096d46562d8d8e8e663c3e4d99c56ea9a12c', size: 103688 },
+  VZMIX_STOCK: { file: 'VZMIX_DIS_v3_2_7_stock.bin', sha: 'c6fec3c61b19a26b4b8e0c13e858a9d1d9ef21780ac816309944a8869b08734c', size: 99888 },
+  VZMIX_SPEED: { file: 'VZMIX_DIS_v3_2_7_speed.bin', sha: '99d1da481d9b840d6dc93832f6f8b0e861500fe8c97161cdbf709e387fe23e62', size: 99888 },
+  MZ1_STOCK: { file: 'MZ1_30_DIS_v2_0_4_stock.bin', sha: '01f9ae9a0d97ad2ec249cd91a7e3d6f72966a82d85221165a961a26fa35de80b', size: 367104 },
+  MZ1_SPEED: { file: 'MZ1_30_DIS_v2_0_4_speed_kw.bin', sha: 'af40988b50df9ca53ca9f7d3587661e673ca4394d25ab6a44b678f5dbd1028d5', size: 367104 }
+};
+
+/* 与 Android 版 VehicleHandshakeActivity 的选择函数一一对应 */
+const FirmwareSelection = {
+  profileLabel: function (p) {
+    switch (p) {
+      case PROFILE.VZMIX: return 'VZ MIX DIS v3.2.7';
+      case PROFILE.MZ1_30: return 'MZ1 30 DIS v2.0.4';
+      case PROFILE.F90M: return 'F90M / 老款 FZMix DIS v2.5.11';
+      case PROFILE.NZMIX: return 'NZMIX DIS V1.3.14';
+      case PROFILE.MZMAX2025: return 'MZMAX2025 DIS v3.1.5';
+      case PROFILE.FZ330: return 'FZ330 DIS 61358';
+      case PROFILE.FZ3_110: return 'Fz3 110 DIS v14.1.11';
+      case PROFILE.MMAX2_110P: return 'Mmax2 110P v6.4.1';
+      case PROFILE.MMAX110_MK2: return 'MMax110MK2';
+      case PROFILE.MZMIX25: return 'MZ MIX 25 v3.1.5';
+      case PROFILE.MZ3_30: return 'MZ3 30';
+      case PROFILE.F2Z_110MAX: return 'F2z 110 Max v2401';
+      case PROFILE.F2Z_110: return 'F2z 110 v865';
+      case PROFILE.CZ90: return 'Cz90 DIS v1323';
+      default: return 'MZMIX2024';
+    }
+  },
+  stock: function (p) {
+    switch (p) {
+      case PROFILE.VZMIX: return ASSETS.VZMIX_STOCK;
+      case PROFILE.MZ1_30: return ASSETS.MZ1_STOCK;
+      case PROFILE.F90M: return ASSETS.F90M_STOCK;
+      case PROFILE.NZMIX: return ASSETS.NZMIX_STOCK;
+      case PROFILE.MZMAX2025: return ASSETS.MZMIX25_STOCK;
+      case PROFILE.FZ330: return ASSETS.FZ330_STOCK;
+      case PROFILE.FZ3_110: return ASSETS.FZ3_STOCK;
+      case PROFILE.MZ3_30: return ASSETS.MZ3_ORIGINAL;
+      case PROFILE.MMAX2_110P: return ASSETS.MMAX2_STOCK;
+      case PROFILE.MMAX110_MK2: return ASSETS.MMAX110_MK2_STOCK;
+      case PROFILE.MZMIX25: return ASSETS.MZMIX25_STOCK;
+      case PROFILE.F2Z_110MAX: return ASSETS.F2ZMAX_STOCK;
+      case PROFILE.F2Z_110: return ASSETS.F2Z_STOCK;
+      case PROFILE.CZ90: return ASSETS.CZ90_STOCK;
+      default: return ASSETS.DIS_STOCK;
+    }
+  },
+  speed: function (p) {
+    switch (p) {
+      case PROFILE.VZMIX: return ASSETS.VZMIX_SPEED;
+      case PROFILE.MZ1_30: return ASSETS.MZ1_SPEED;
+      case PROFILE.F90M: return ASSETS.F90M_SPEED;
+      case PROFILE.NZMIX: return ASSETS.NZMIX_DISPLAY;
+      case PROFILE.MZMAX2025: return ASSETS.MZMAX2025_CANDIDATE;
+      case PROFILE.FZ330: return ASSETS.FZ330_SPEED;
+      case PROFILE.FZ3_110: return ASSETS.FZ3_SPEED;
+      case PROFILE.MZ3_30: return ASSETS.MZ3_SPEED;
+      case PROFILE.MMAX2_110P: return ASSETS.MMAX2_SPEED;
+      case PROFILE.MZMIX25: return ASSETS.MZMIX25_SPEED;
+      case PROFILE.F2Z_110MAX: return ASSETS.F2ZMAX_SPEED;
+      case PROFILE.F2Z_110: return ASSETS.F2Z_SPEED;
+      case PROFILE.CZ90: return ASSETS.CZ90_SPEED;
+      default: return ASSETS.DIS_SPEED;
+    }
+  },
+  tft: function (p) {
+    if (p === PROFILE.MZMAX2025 || p === PROFILE.FZ330 || p === PROFILE.FZ3_110) return ASSETS.MZ3_TFT_STOCK;
+    if (p === PROFILE.F2Z_110) return ASSETS.F2Z_TFT;
+    if (p === PROFILE.MZ3_30) return ASSETS.MZ3_TFT_STOCK;
+    if (p === PROFILE.MZMIX2024) return ASSETS.MZMIX_TFT_STOCK;
+    return null;
+  },
+  hasTft: function (p) {
+    return p === PROFILE.MZMIX2024 || p === PROFILE.F2Z_110 || p === PROFILE.MZ3_30 ||
+      p === PROFILE.MZMAX2025 || p === PROFILE.FZ330 || p === PROFILE.FZ3_110;
+  },
+  hasSpeed: function (p) { return p !== PROFILE.MMAX110_MK2; },
+  isThirdPartySpeed: function (p) {
+    return p === PROFILE.MMAX2_110P || p === PROFILE.MZMIX25 || p === PROFILE.CZ90 ||
+      p === PROFILE.MZMAX2025 || p === PROFILE.NZMIX || p === PROFILE.F90M;
+  },
+  /** 扫描到车辆后自动切换方案（与 selectFirmwareForVehicle 一致）。 */
+  autoProfile: function (serial) {
+    if (!serial || serial.length < 4) return null;
+    const code = serial.substring(0, 4).toUpperCase();
+    switch (code) {
+      case '0WDA': return PROFILE.MZMIX2024;
+      case '4LDA':
+      case '4LDB': return PROFILE.MZ3_30;
+      case '36DC': return PROFILE.FZ330;
+      case '36DB': return PROFILE.FZ3_110;
+      case '2PDE':
+      case '2PDD': return PROFILE.MZMIX25;
+      case '1RDA':
+      case '1RDF': return PROFILE.MMAX2_110P;
+      case '2VDA': return PROFILE.MMAX110_MK2;
+      case '0KDK': return PROFILE.F2Z_110MAX;
+      case '0MDA': return PROFILE.CZ90;
+      default: return null;
+    }
+  }
+};
+
+/* ------------------------------ LightingProtocol ------------------------------ */
+const LightingProtocol = {
+  BOARD_ID: 0x01, BT_ID: 0x3e, COMMAND: 0x70, ACK_COMMAND: 0x71, INDEX: 0xf1,
+  MARKER: 0xa5, VERSION: 4,
+  PARKING: 0, RUNNING: 1,
+  SOLID: 0, STROBE: 1, BREATHING: 2, ALTERNATING: 3, RAINBOW: 4,
+  DEFAULT_STROBE_HZ: 4, MIN_STROBE_HZ: 1, MAX_STROBE_HZ: 10,
+
+  state: function (zone, mode, red, green, blue, secondRed, secondGreen, secondBlue, strobeHz) {
+    if (zone !== 0 && zone !== 1) throw new Error('灯效区域无效');
+    if (mode < 0 || mode > 4) throw new Error('灯效模式无效');
+    const channels = [red, green, blue, secondRed, secondGreen, secondBlue];
+    for (let i = 0; i < channels.length; i++) {
+      if (channels[i] < 0 || channels[i] > 255) throw new Error('RGB 通道必须在 0 到 255 之间');
+    }
+    if (strobeHz < 1 || strobeHz > 10) throw new Error('爆闪频率须为 1 到 10 Hz');
+    return {
+      zone: zone, mode: mode, red: red, green: green, blue: blue,
+      secondRed: secondRed, secondGreen: secondGreen, secondBlue: secondBlue,
+      strobeHz: strobeHz
+    };
+  },
+  defaultState: function (zone) {
+    if (zone === 0) {
+      return LightingProtocol.state(zone, LightingProtocol.BREATHING, 255, 105, 180, 0, 215, 255, 4);
+    }
+    return LightingProtocol.state(zone, LightingProtocol.SOLID, 135, 206, 250, 255, 79, 216, 4);
+  },
+  settings: function (parking, running) {
+    if (!parking || parking.zone !== 0 || !running || running.zone !== 1) {
+      throw new Error('灯效设置必须包含 P 档灯与行车灯');
+    }
+    return { parking: parking, running: running };
+  },
+  defaults: function () {
+    return LightingProtocol.settings(LightingProtocol.defaultState(0), LightingProtocol.defaultState(1));
+  },
+  withZone: function (settings, replacement) {
+    return replacement.zone === 0
+      ? LightingProtocol.settings(replacement, settings.running)
+      : LightingProtocol.settings(settings.parking, replacement);
+  },
+  sameState: function (a, b) {
+    return !!b && a.zone === b.zone && a.mode === b.mode && a.red === b.red && a.green === b.green &&
+      a.blue === b.blue && a.secondRed === b.secondRed && a.secondGreen === b.secondGreen &&
+      a.secondBlue === b.secondBlue && a.strobeHz === b.strobeHz;
+  },
+  sameSettings: function (a, b) {
+    return !!b && LightingProtocol.sameState(a.parking, b.parking) &&
+      LightingProtocol.sameState(a.running, b.running);
+  },
+  packMode: function (mode, strobeHz) {
+    if (mode < 0 || mode > 4) throw new Error('灯效模式无效');
+    if (strobeHz < 1 || strobeHz > 10) throw new Error('爆闪频率须为 1 到 10 Hz');
+    return mode | ((strobeHz - 1) << 3);
+  },
+  unpackMode: function (packed) { return packed & 7; },
+  unpackStrobeHz: function (packed) { return ((packed >>> 3) & 15) + 1; },
+  isPackedModeValid: function (packed) {
+    return (packed & 0x80) === 0 && LightingProtocol.unpackMode(packed) <= 4 &&
+      LightingProtocol.unpackStrobeHz(packed) <= 10;
+  },
+  zoneName: function (zone) { return zone === 0 ? 'P 档灯' : '行车灯'; },
+  modeName: function (mode) {
+    return ['常亮', '爆闪', '呼吸', '双色交替', '彩虹'][mode];
+  },
+  frame: function (payload) {
+    const out = new Uint8Array(7 + payload.length);
+    out[0] = 0x5a; out[1] = 0xa5; out[2] = payload.length;
+    out[3] = LightingProtocol.BT_ID; out[4] = LightingProtocol.BOARD_ID;
+    out[5] = LightingProtocol.COMMAND; out[6] = LightingProtocol.INDEX;
+    out.set(payload, 7);
+    return out;
+  },
+  setRequest: function (settings) {
+    const p = settings.parking, r = settings.running;
+    return LightingProtocol.frame(new Uint8Array([
+      LightingProtocol.VERSION, LightingProtocol.packMode(p.mode, p.strobeHz),
+      p.red, p.green, p.blue, p.secondRed, p.secondGreen, p.secondBlue,
+      LightingProtocol.packMode(r.mode, r.strobeHz), r.red, r.green, r.blue,
+      r.secondRed, r.secondGreen, r.secondBlue, LightingProtocol.MARKER
+    ]));
+  },
+  readRequest: function () { return LightingProtocol.frame(new Uint8Array(0)); },
+  resetRequest: function () { return LightingProtocol.frame(new Uint8Array(16)); },
+  isReply: function (v) {
+    return !!v && v.length === 23 && v[0] === 0x5a && v[1] === 0xa5 && v[2] === 16 &&
+      v[3] === LightingProtocol.BOARD_ID && v[4] === LightingProtocol.BT_ID &&
+      v[5] === LightingProtocol.ACK_COMMAND && v[6] === LightingProtocol.INDEX &&
+      v[7] === LightingProtocol.VERSION &&
+      LightingProtocol.isPackedModeValid(v[8]) && LightingProtocol.isPackedModeValid(v[15]) &&
+      v[22] === LightingProtocol.MARKER;
+  },
+  readSettings: function (v) {
+    if (!LightingProtocol.isReply(v)) throw new Error('灯效应答格式或版本无效');
+    return LightingProtocol.settings(
+      LightingProtocol.state(0, LightingProtocol.unpackMode(v[8]), v[9], v[10], v[11], v[12], v[13], v[14],
+        LightingProtocol.unpackStrobeHz(v[8])),
+      LightingProtocol.state(1, LightingProtocol.unpackMode(v[15]), v[16], v[17], v[18], v[19], v[20], v[21],
+        LightingProtocol.unpackStrobeHz(v[15]))
+    );
+  }
+};
+
+/* ------------------------------ ThrottleLightingProtocol ------------------------------ */
+const ThrottleLightingProtocol = {
+  SETTINGS_INDEX: 0xf2, INPUTS_INDEX: 0xf3, VERSION: 1, MARKER: 0xa5,
+  MCU_HANDLE: 0, LOCAL_HANDLE_AD: 1, VCU_CAN_HANDLE_AD: 2,
+
+  settings: function (enabled, thresholdPercent, source, red, green, blue, releasedRaw, fullThrottleRaw) {
+    if (thresholdPercent < 0 || thresholdPercent > 100) throw new Error('油门阈值必须在 0 到 100% 之间');
+    if (source < 0 || source > 2) throw new Error('油门输入来源无效');
+    [red, green, blue].forEach(function (v) {
+      if (v < 0 || v > 255) throw new Error('RGB 通道必须在 0 到 255 之间');
+    });
+    const maximum = source === 0 ? 255 : 65535;
+    if (releasedRaw < 0 || releasedRaw > maximum || fullThrottleRaw < 0 || fullThrottleRaw > maximum) {
+      throw new Error('油门校准端点超出来源范围');
+    }
+    if (enabled && releasedRaw === fullThrottleRaw) throw new Error('启用前必须完成有效油门端点校准');
+    return {
+      enabled: enabled, thresholdPercent: thresholdPercent, source: source,
+      red: red, green: green, blue: blue,
+      releasedRaw: releasedRaw, fullThrottleRaw: fullThrottleRaw
+    };
+  },
+  defaults: function () {
+    return ThrottleLightingProtocol.settings(false, 50, 0, 255, 105, 180, 0, 0);
+  },
+  sameSetting: function (a, b) {
+    return !!b && a.enabled === b.enabled && a.thresholdPercent === b.thresholdPercent &&
+      a.source === b.source && a.red === b.red && a.green === b.green && a.blue === b.blue &&
+      a.releasedRaw === b.releasedRaw && a.fullThrottleRaw === b.fullThrottleRaw;
+  },
+  frame: function (index, payload) {
+    const out = new Uint8Array(7 + payload.length);
+    out[0] = 0x5a; out[1] = 0xa5; out[2] = payload.length;
+    out[3] = 0x3e; out[4] = 0x01; out[5] = 0x70; out[6] = index;
+    out.set(payload, 7);
+    return out;
+  },
+  readSettingsRequest: function () { return ThrottleLightingProtocol.frame(0xf2, new Uint8Array(0)); },
+  readInputsRequest: function () { return ThrottleLightingProtocol.frame(0xf3, new Uint8Array(0)); },
+  setRequest: function (s) {
+    return ThrottleLightingProtocol.frame(0xf2, new Uint8Array([
+      ThrottleLightingProtocol.VERSION, s.enabled ? 1 : 0, s.thresholdPercent, s.source,
+      s.red, s.green, s.blue,
+      s.releasedRaw & 0xff, (s.releasedRaw >>> 8) & 0xff,
+      s.fullThrottleRaw & 0xff, (s.fullThrottleRaw >>> 8) & 0xff,
+      ThrottleLightingProtocol.MARKER
+    ]));
+  },
+  validHeader: function (v, index, payloadLength) {
+    return !!v && v.length === 7 + payloadLength && v[0] === 0x5a && v[1] === 0xa5 &&
+      v[2] === payloadLength && v[3] === 0x01 && v[4] === 0x3e && v[5] === 0x71 && v[6] === index;
+  },
+  isSettingsReply: function (v) {
+    return ThrottleLightingProtocol.validHeader(v, 0xf2, 12) && v[7] === 1 &&
+      v[8] <= 1 && v[9] <= 100 && v[10] <= 2 && v[18] === 0xa5 &&
+      (v[10] !== 0 || (readU16LE(v, 14) <= 255 && readU16LE(v, 16) <= 255)) &&
+      (v[8] === 0 || readU16LE(v, 14) !== readU16LE(v, 16));
+  },
+  readSettings: function (v) {
+    if (!ThrottleLightingProtocol.isSettingsReply(v)) throw new Error('F2 油门设置应答格式无效');
+    return ThrottleLightingProtocol.settings(v[8] !== 0, v[9], v[10], v[11], v[12], v[13],
+      readU16LE(v, 14), readU16LE(v, 16));
+  },
+  isInputsReply: function (v) {
+    return ThrottleLightingProtocol.validHeader(v, 0xf3, 10) && v[7] === 1 &&
+      v[8] <= 15 && v[16] === 0xa5;
+  },
+  readInputs: function (v) {
+    if (!ThrottleLightingProtocol.isInputsReply(v)) throw new Error('F3 油门数据应答格式无效');
+    return {
+      validMask: v[8] & 15, mcuHandle: v[9],
+      localHandleAd: readU16LE(v, 10), vcuCanHandleAd: readU16LE(v, 12),
+      vcu5vAd: readU16LE(v, 14)
+    };
+  }
+};
+
+/* ------------------------------ PowerDiagnosticProtocol ------------------------------ */
+const PowerDiagnosticProtocol = {
+  INDEX: 0xf4,
+  readRequest: function () {
+    return new Uint8Array([0x5a, 0xa5, 0, 0x3e, 0x01, 0x70, 0xf4]);
+  },
+  isReply: function (frame) {
+    if (!frame || frame.length !== 20 || frame[0] !== 0x5a || frame[1] !== 0xa5 || frame[2] !== 13 ||
+      frame[3] !== 0x01 || frame[4] !== 0x3e || frame[5] !== 0x71 || frame[6] !== 0xf4 ||
+      frame[7] !== 1 || frame[19] !== 0xa5) return false;
+    const flags = frame[8];
+    if ((flags & ~7) !== 0) return false;
+    return (flags & 1) === 0 ||
+      ((flags & 6) === 6 && readS16LE(frame, 13) > 0);
+  },
+  parseReply: function (frame) {
+    if (!PowerDiagnosticProtocol.isReply(frame)) throw new Error('F4 功率应答格式无效');
+    return {
+      status: frame[8],
+      normalized: readS16LE(frame, 9),
+      raw: readS16LE(frame, 11),
+      divisor: readS16LE(frame, 13),
+      tick: readU32LE(frame, 15)
+    };
+  }
+};
+
+/* ------------------------------ PowerPeakProtocol ------------------------------ */
+const PowerPeakProtocol = {
+  INDEX: 0xf5, VERSION: 3,
+  RAW_VALID: 1, PEAK_VALID: 2, THRESHOLD_MET: 4, SAMPLED: 8,
+
+  settings: function (enabled, thresholdPercent, mode, red, green, blue,
+    secondRed, secondGreen, secondBlue, strobeHz) {
+    if (thresholdPercent < 0 || thresholdPercent > 100) throw new Error('阈值须为 0 到 100 的整数百分比');
+    if (mode < 0 || mode > 4) throw new Error('灯效模式无效');
+    if (strobeHz < 1 || strobeHz > 10) throw new Error('爆闪频率须为 1 到 10 Hz');
+    const all = [red, green, blue, secondRed, secondGreen, secondBlue];
+    for (let i = 0; i < all.length; i++) {
+      if (all[i] < 0 || all[i] > 255) throw new Error('颜色须为 0 到 255');
+    }
+    return {
+      enabled: enabled, thresholdPercent: thresholdPercent, mode: mode,
+      red: red, green: green, blue: blue,
+      secondRed: secondRed, secondGreen: secondGreen, secondBlue: secondBlue,
+      strobeHz: strobeHz
+    };
+  },
+  defaults: function () {
+    return PowerPeakProtocol.settings(false, 50, 1, 255, 105, 180, 0, 215, 255, 4);
+  },
+  sameSetting: function (a, b) {
+    return !!b && a.enabled === b.enabled && a.thresholdPercent === b.thresholdPercent &&
+      a.mode === b.mode && a.red === b.red && a.green === b.green && a.blue === b.blue &&
+      a.secondRed === b.secondRed && a.secondGreen === b.secondGreen &&
+      a.secondBlue === b.secondBlue && a.strobeHz === b.strobeHz;
+  },
+  frame: function (payload) {
+    const out = new Uint8Array(7 + payload.length);
+    out[0] = 0x5a; out[1] = 0xa5; out[2] = payload.length;
+    out[3] = 0x3e; out[4] = 0x01; out[5] = 0x70; out[6] = PowerPeakProtocol.INDEX;
+    out.set(payload, 7);
+    return out;
+  },
+  readRequest: function () { return PowerPeakProtocol.frame(new Uint8Array(0)); },
+  clearPeakRequest: function () { return PowerPeakProtocol.frame(new Uint8Array(8)); },
+  setRequest: function (v) {
+    return PowerPeakProtocol.frame(new Uint8Array([
+      PowerPeakProtocol.VERSION, v.enabled ? 1 : 0, v.thresholdPercent,
+      LightingProtocol.packMode(v.mode, v.strobeHz),
+      v.red, v.green, v.blue, v.secondRed, v.secondGreen, v.secondBlue, 0xa5
+    ]));
+  },
+  isReply: function (frame) {
+    if (!frame || frame.length !== 28 || frame[0] !== 0x5a || frame[1] !== 0xa5 || frame[2] !== 21 ||
+      frame[3] !== 0x01 || frame[4] !== 0x3e || frame[5] !== 0x71 || frame[6] !== PowerPeakProtocol.INDEX ||
+      frame[7] !== PowerPeakProtocol.VERSION || frame[8] > 1 || frame[9] > 100 ||
+      !LightingProtocol.isPackedModeValid(frame[10]) || (frame[17] & ~15) !== 0 ||
+      frame[22] > 100 || frame[27] !== 0xa5) return false;
+    const flags = frame[17], raw = readS16LE(frame, 18);
+    const peak = readU16LE(frame, 20), percent = frame[22];
+    if (((flags & 2) !== 0) !== (peak > 0) || peak > 32767) return false;
+    if ((flags & 8) === 0 && (flags !== 0 || raw !== 0 || peak !== 0 || percent !== 0 ||
+      readU32LE(frame, 23) !== 0)) return false;
+    if ((flags & 1) === 0 && raw !== 0) return false;
+    if ((flags & 1) !== 0 && raw > peak) return false;
+    const expected = (flags & 1) !== 0 && raw > 0 && peak > 0 ? Math.trunc(raw * 100 / peak) : 0;
+    if (percent !== expected) return false;
+    const met = frame[8] === 1 && (flags & 1) !== 0 && raw > 0 && peak > 0 && raw * 100 > frame[9] * peak;
+    return ((flags & 4) !== 0) === met;
+  },
+  parseReply: function (frame) {
+    if (!PowerPeakProtocol.isReply(frame)) throw new Error('F5 功率峰值回执格式无效');
+    const packedMode = frame[10];
+    return {
+      settings: PowerPeakProtocol.settings(frame[8] === 1, frame[9],
+        LightingProtocol.unpackMode(packedMode), frame[11], frame[12], frame[13],
+        frame[14], frame[15], frame[16], LightingProtocol.unpackStrobeHz(packedMode)),
+      flags: frame[17], raw: readS16LE(frame, 18), peak: readU16LE(frame, 20),
+      percent: frame[22], tick: readU32LE(frame, 23)
+    };
+  }
+};
+
+/* ------------------------------ DisplayCapProtocol ------------------------------ */
+const DisplayCapProtocol = {
+  INDEX: 0xf7, VERSION: 2, LIMIT_KMH: 25,
+  frame: function (payload) {
+    const out = new Uint8Array(7 + payload.length);
+    out[0] = 0x5a; out[1] = 0xa5; out[2] = payload.length;
+    out[3] = 0x3e; out[4] = 0x01; out[5] = 0x70; out[6] = DisplayCapProtocol.INDEX;
+    out.set(payload, 7);
+    return out;
+  },
+  readRequest: function () { return DisplayCapProtocol.frame(new Uint8Array(0)); },
+  setRequest: function (enabled) {
+    return DisplayCapProtocol.frame(new Uint8Array([2, enabled ? 1 : 0, 0xa5]));
+  },
+  isReply: function (frame) {
+    return !!frame && frame.length === 10 && frame[0] === 0x5a && frame[1] === 0xa5 &&
+      frame[2] === 3 && frame[3] === 1 && frame[4] === 0x3e && frame[5] === 0x71 &&
+      frame[6] === DisplayCapProtocol.INDEX && frame[7] === 2 && frame[8] <= 1 && frame[9] === 25;
+  },
+  readEnabled: function (frame) {
+    if (!DisplayCapProtocol.isReply(frame)) throw new Error('仪表显示修复回执无效');
+    return frame[8] === 1;
+  }
+};
+
+/* ------------------------------ PBreathProtocol ------------------------------ */
+const PBreathProtocol = {
+  BOARD_ID: 0x01, BT_ID: 0x3e, COMMAND: 0x70, ACK_COMMAND: 0x71, INDEX: 0xf0, MARKER: 0xa5,
+  DEFAULT_RED: 0xff, DEFAULT_GREEN: 0x69, DEFAULT_BLUE: 0xb4,
+  frame: function (payload) {
+    const out = new Uint8Array(7 + payload.length);
+    out[0] = 0x5a; out[1] = 0xa5; out[2] = payload.length;
+    out[3] = PBreathProtocol.BT_ID; out[4] = PBreathProtocol.BOARD_ID;
+    out[5] = PBreathProtocol.COMMAND; out[6] = PBreathProtocol.INDEX;
+    out.set(payload, 7);
+    return out;
+  },
+  setRequest: function (red, green, blue) {
+    return PBreathProtocol.frame(new Uint8Array([red, green, blue, 0xa5]));
+  },
+  resetRequest: function () { return PBreathProtocol.frame(new Uint8Array([0, 0, 0, 0])); },
+  readRequest: function () { return PBreathProtocol.frame(new Uint8Array(0)); },
+  isReply: function (frame) {
+    return !!frame && frame.length === 11 && frame[0] === 0x5a && frame[1] === 0xa5 &&
+      frame[2] === 4 && frame[3] === 1 && frame[4] === 0x3e && frame[5] === 0x71 &&
+      frame[6] === 0xf0 && frame[10] === 0xa5;
+  },
+  readColor: function (frame) {
+    if (!PBreathProtocol.isReply(frame)) throw new Error('P 档呼吸灯应答格式无效');
+    return [frame[7], frame[8], frame[9]];
+  },
+  replyMatches: function (frame, red, green, blue) {
+    return PBreathProtocol.isReply(frame) && frame[7] === red && frame[8] === green && frame[9] === blue;
+  }
+};
+
+/* Node 测试用导出（浏览器中无 module 对象则跳过） */
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    hexBytes, bytesHex, concatBytes, asciiBytes, sha1, md5, Aes128, aesBlock,
+    teaEncrypt, teaDecrypt, NinebotEncryption2, EncryptedNotificationBuffer,
+    VehicleModelCatalog, FirmwareSelection, ASSETS, PROFILE, PROFILE_ORDER,
+    LightingProtocol, ThrottleLightingProtocol, PowerDiagnosticProtocol,
+    PowerPeakProtocol, DisplayCapProtocol, PBreathProtocol, readU16LE, readIntLE, writeIntLE
+  };
+}
+
+</script>
+<script>
+/* =============================================================================
+ *  NinebotDebug · Web Bluetooth 移植版 —— BLE 客户端
+ *  逐段移植自 VehicleBleClient.java：GATT 连接、Encryption2 握手、临时配对、
+ *  DIS/TFT IAP 刷写、MZ3 速度切换、灯效/诊断/功率/显示修复寄存器读写。
+ *  与 Android 版的差异仅在传输层：Web Bluetooth 没有 MTU 协商、没有写回调，
+ *  因此用 Promise 串行化写入代替 writeInProgress 等待，并在写入超长时自动分包。
+ * ========================================================================== */
+'use strict';
+
+const NINEBOT_SERVICE_NORDIC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NINEBOT_TX_NORDIC = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const NINEBOT_RX_NORDIC = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const NINEBOT_SERVICE_ALT = '6e400001-0000-0000-006e-696e65626f74';
+const NINEBOT_TX_ALT = '6e400002-0000-0000-006e-696e65626f74';
+const NINEBOT_RX_ALT = '6e400003-0000-0000-006e-696e65626f74';
+
+/* 协议常量（VehicleBleClient.java） */
+const DIS_BOARD_ID = 0x01;
+const TFT_BOARD_ID = 0x23;
+const PROTOCOL2_BT_ID = 0x3e;
+const CMD_IAP_BEGIN = 7;
+const CMD_IAP_WRITE = 8;
+const CMD_IAP_CRC = 9;
+const CMD_IAP_RESET = 10;
+const CMD_READ = 1;
+const CMD_WRITE = 2;
+const CMD_WRITE_NR = 3;
+const CMD_READ_ACK = 4;
+const CMD_WRITE_ACK = 5;
+const MZ3_SPEED_TOGGLE_REG = 0xfe;
+const MZ3_SPEED_UNLOCK_MAGIC = 0x5a01;
+const MZ3_SPEED_LOCK_MAGIC = 0x5a00;
+const TFT_WIFI_SSID_REG = 0xe3;
+const TFT_WIFI_PASS_REG = 0xeb;
+const TFT_WIFI_IP_REG = 0xef;
+const DIS_HANDLE_RGB1_INDEX = 142;
+const DIS_HANDLE_RGB2_INDEX = 157;
+const DIS_IAP_LENGTH = 128;
+const DIS_IAP_FAST_LENGTH = 224;
+const DIS_FLASH_SECTOR_SIZE = 4096;
+const TFT_IAP_LENGTH = 128;
+const TFT_SMALL_PACKET_INTERVAL_MS = 10;
+const DIS_PROGRESS_MIN_INTERVAL_MS = 120;
+const DIS_BEGIN_TIMEOUT_MS = 3000;
+const DIS_WRITE_TIMEOUT_MS = 5000;
+const DIS_CRC_TIMEOUT_MS = 5000;
+const TFT_BEGIN_TIMEOUT_MS = 5000;
+const TFT_WRITE_TIMEOUT_MS = 5000;
+const TFT_CRC_TIMEOUT_MS = 5000;
+const IAP_RESET_SETTLE_MS = 1500;
+const HANDLE_RGB_WRITE_INTERVAL_MS = 120;
+
+/* iOS/CoreBluetooth 单次写入上限经验值；超过则自动分包（协议按字节流解析）。 */
+const WEB_WRITE_CHUNK = 180;
+
+function VehicleBleClient(listener) {
+  this.listener = listener;
+  this.device = null;
+  this.server = null;
+  this.tx = null;
+  this.rx = null;
+  this.encryption = null;
+  this.counter = 2;
+  this.highestReceived = -1;
+  this.pending = null;
+  this.authenticated = false;
+  this.busy = false;
+  this.deviceName = '';
+  this.serial = '';
+  this.savedKey = false;
+  this.authParameter = null;
+  this.serialBytes = null;
+  this.receiveBuffer = new EncryptedNotificationBuffer();
+  this.writeChain = Promise.resolve();
+  this.writeListener = null;
+  this.fastMode = false;
+  this.chunkedWrite = true;
+  this.connectedAt = 0;
+  this._notifyHandler = null;
+  this._disconnectHandler = null;
+  this.disconnecting = false;
+}
+
+VehicleBleClient.prototype.isAuthenticated = function () { return this.authenticated; };
+VehicleBleClient.prototype.isOtaInProgress = function () { return this.busy; };
+VehicleBleClient.prototype.maskedSerial = function () {
+  if (!this.serial || this.serial.length < 4) return '****';
+  return '****' + this.serial.substring(this.serial.length - 4);
+};
+
+/* ---------------------------- 扫描 / 连接 ---------------------------- */
+
+/** 与 Android 版一致：官方服务在可选服务白名单内。 */
+VehicleBleClient.requestDevice = function (unfiltered, namePrefix) {
+  if (!navigator.bluetooth) {
+    return Promise.reject(new Error('当前浏览器不支持 Web Bluetooth。请在 Bluefy 中打开本页面。'));
+  }
+  const optionalServices = [NINEBOT_SERVICE_NORDIC, NINEBOT_SERVICE_ALT];
+  let options;
+  if (!unfiltered && namePrefix) {
+    options = { filters: [{ namePrefix: namePrefix }], optionalServices: optionalServices };
+  } else {
+    options = { acceptAllDevices: true, optionalServices: optionalServices };
+  }
+  return navigator.bluetooth.requestDevice(options);
+};
+
+VehicleBleClient.prototype.connect = async function (device, advertisedName) {
+  await this.disconnect('正在重新建立车辆连接', false);
+  this.receiveBuffer.reset();
+  this.counter = 2;
+  this.highestReceived = -1;
+  this.authenticated = false;
+  this.busy = false;
+  this.disconnecting = false;
+  this.device = device;
+  const self = this;
+  device.addEventListener('gattserverdisconnected', function () {
+    self._onGattDisconnected(device);
+  });
+  this.listener.onStatus('正在建立 GATT 连接…');
+
+  this.server = await this._withTimeout(device.gatt.connect(), 20000, 'GATT 连接超时');
+
+  // iOS 的 device.name 有时要等 GATT 连上之后才可读
+  this.deviceName = (device.name || advertisedName || '').trim();
+  if (!this.deviceName) {
+    await this.disconnect('蓝牙广播名称不可用，无法派生 Encryption2 初始密钥');
+    throw new Error('蓝牙广播名称不可用，无法派生 Encryption2 初始密钥');
+  }
+  this.listener.onLog('selected_device_name=' + this.deviceName + ' id=' + (device.id || 'n/a'));
+  this.listener.onStatus('GATT 已连接，正在发现服务…');
+
+  let service = null;
+  let txUuid = NINEBOT_TX_NORDIC;
+  let rxUuid = NINEBOT_RX_NORDIC;
+  try {
+    service = await this.server.getPrimaryService(NINEBOT_SERVICE_NORDIC);
+    this.listener.onLog('匹配 Ninebot service=' + NINEBOT_SERVICE_NORDIC);
+  } catch (error) {
+    try {
+      service = await this.server.getPrimaryService(NINEBOT_SERVICE_ALT);
+      txUuid = NINEBOT_TX_ALT;
+      rxUuid = NINEBOT_RX_ALT;
+      this.listener.onLog('匹配 Ninebot service=' + NINEBOT_SERVICE_ALT);
+    } catch (inner) {
+      await this._logGattInventory();
+      throw new Error('该设备没有官方 Ninebot GATT 服务；可能是选错 BLE 设备，未发送握手');
+    }
+  }
+
+  try {
+    this.tx = await service.getCharacteristic(txUuid);
+    this.rx = await service.getCharacteristic(rxUuid);
+  } catch (error) {
+    await this._logGattInventory();
+    throw new Error('Ninebot GATT 服务存在，但没有预期的写入/通知特征');
+  }
+
+  this.listener.onLog('tx_properties=' + JSON.stringify({
+    write: !!(this.tx.properties && this.tx.properties.write),
+    writeWithoutResponse: !!(this.tx.properties && this.tx.properties.writeWithoutResponse),
+    notify: !!(this.rx.properties && this.rx.properties.notify),
+    indicate: !!(this.rx.properties && this.rx.properties.indicate)
+  }));
+
+  this._notifyHandler = this._onNotification.bind(this);
+  this.rx.addEventListener('characteristicvaluechanged', this._notifyHandler);
+  await this.rx.startNotifications();
+  this.connectedAt = Date.now();
+  this._startHandshake();
+  return true;
+};
+
+VehicleBleClient.prototype._withTimeout = function (promise, ms, message) {
+  return new Promise(function (resolve, reject) {
+    const timer = setTimeout(function () { reject(new Error(message)); }, ms);
+    promise.then(function (value) {
+      clearTimeout(timer);
+      resolve(value);
+    }, function (error) {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+};
+
+VehicleBleClient.prototype._logGattInventory = async function () {
+  try {
+    const services = await this.server.getPrimaryServices();
+    for (let i = 0; i < services.length; i++) {
+      this.listener.onLog('GATT service[' + (i + 1) + '] ' + services[i].uuid);
+      try {
+        const chars = await services[i].getCharacteristics();
+        for (let j = 0; j < chars.length; j++) {
+          this.listener.onLog('  char ' + chars[j].uuid + ' properties=' +
+            JSON.stringify(chars[j].properties));
+        }
+      } catch (ignored) { /* 部分服务无法枚举特征 */ }
+    }
+  } catch (ignored) { /* 服务枚举失败不影响主流程 */ }
+};
+
+VehicleBleClient.prototype._onGattDisconnected = function (device) {
+  // 忽略上一台设备（重连时主动断开）发出的事件
+  if (device && this.device && device !== this.device) return;
+  if (this.disconnecting) return;
+  this._handleDisconnected('车辆蓝牙已断开');
+};
+
+VehicleBleClient.prototype._handleDisconnected = function (reason) {
+  this.authenticated = false;
+  this.busy = false;
+  const request = this.pending;
+  this.pending = null;
+  if (request) {
+    if (request.timer) clearTimeout(request.timer);
+    request.reject(new Error(reason));
+  }
+  this.receiveBuffer.reset();
+  this.listener.onDisconnected(reason);
+};
+
+VehicleBleClient.prototype.disconnect = async function (reason, notify) {
+  const shouldNotify = notify !== false;
+  this.disconnecting = true;
+  this.authenticated = false;
+  this.busy = false;
+  const request = this.pending;
+  this.pending = null;
+  if (request) {
+    if (request.timer) clearTimeout(request.timer);
+    request.reject(new Error(reason || '蓝牙连接已断开'));
+  }
+  try {
+    if (this.rx && this._notifyHandler && this.rx.removeEventListener) {
+      this.rx.removeEventListener('characteristicvaluechanged', this._notifyHandler);
+    }
+    if (this.device && this.device.gatt && this.device.gatt.connected) {
+      this.device.gatt.disconnect();
+    }
+  } catch (ignored) { /* 忽略断开异常 */ }
+  this.tx = null;
+  this.rx = null;
+  this.server = null;
+  this.receiveBuffer.reset();
+  if (shouldNotify) this.listener.onDisconnected(reason || '已断开车辆连接');
+};
+
+/* ---------------------------- 收发帧 ---------------------------- */
+
+VehicleBleClient.prototype._startHandshake = function () {
+  try {
+    this.encryption = new NinebotEncryption2(this.deviceName);
+  } catch (error) {
+    this.listener.onLog('Encryption2 初始化失败: ' + error.message);
+    this._handleDisconnected('Encryption2 初始化失败');
+    return;
+  }
+  this.listener.onStatus('蓝牙通道已连接，正在识别车辆…');
+  this.precomm().catch((error) => {
+    this.listener.onLog(error.message);
+    this._handleDisconnected(error.message);
+  });
+};
+
+VehicleBleClient.prototype._onNotification = function (event) {
+  const characteristic = event.target;
+  const view = characteristic.value;
+  const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice();
+  let frames;
+  try {
+    frames = this.receiveBuffer.append(bytes);
+  } catch (error) {
+    this.listener.onLog('通知缓冲失败: ' + error.message);
+    return;
+  }
+  for (let i = 0; i < frames.length; i++) {
+    try {
+      this._dispatchFrame(frames[i]);
+    } catch (error) {
+      this.listener.onLog('处理车辆通知失败: ' + error.message);
+      this._handleDisconnected(error.message);
+      return;
+    }
+  }
+};
+
+VehicleBleClient.prototype._dispatchFrame = function (wire) {
+  const request = this.pending;
+  if (!request) return;
+  let plain;
+  if (request.initial) {
+    plain = this.encryption.decryptInitial(wire);
+  } else {
+    const decoded = this.encryption.decryptFrame(wire);
+    if (!decoded.valid) {
+      if (request.ignoreMacMismatch) {
+        this.listener.onLog('忽略配对/切换密钥期间的旧会话响应帧（MAC 不匹配）');
+        return;
+      }
+      throw new Error('车辆响应 MAC 校验失败');
+    }
+    if (decoded.counter <= this.highestReceived) return;
+    this.highestReceived = decoded.counter;
+    this.counter = Math.max(this.counter, decoded.counter + 1);
+    plain = decoded.plain;
+  }
+  if (plain.length < 7 || plain.length !== (plain[2] & 0xff) + 7) {
+    throw new Error('车辆响应长度字段不一致');
+  }
+  if (request.predicate(plain)) {
+    this.pending = null;
+    if (request.timer) clearTimeout(request.timer);
+    request.resolve(plain);
+  } else if (request.interim) {
+    request.interim(plain);
+  }
+};
+
+VehicleBleClient.prototype._newPending = function (predicate, timeoutMs, initial, disconnectOnTimeout) {
+  if (!this.tx || !this.server) throw new Error('蓝牙连接已断开');
+  if (this.pending) throw new Error('上一条 BLE 请求尚未完成');
+  const self = this;
+  const shouldDisconnect = disconnectOnTimeout !== false;
+  return new Promise(function (resolve, reject) {
+    const request = {
+      predicate: predicate,
+      initial: !!initial,
+      resolve: resolve,
+      reject: reject,
+      timer: null,
+      interim: null,
+      ignoreMacMismatch: false
+    };
+    request.timer = setTimeout(function () {
+      if (self.pending === request) {
+        self.pending = null;
+        if (shouldDisconnect) {
+          self.listener.onLog('车辆响应超时，已断开连接');
+          self._handleDisconnected('车辆响应超时，已断开连接');
+          reject(new Error('车辆响应超时；连接已停止以确保状态确定'));
+        } else {
+          self.listener.onLog('车辆响应超时（保持蓝牙连接）');
+          reject(new Error('车辆响应超时，请稍后重试'));
+        }
+      }
+    }, timeoutMs);
+    self.pending = request;
+  });
+};
+
+VehicleBleClient.prototype._nextCounter = function () {
+  const value = this.counter++;
+  if (value > 0xffff) throw new Error('Encryption2 计数器耗尽');
+  return value;
+};
+
+/**
+ * 写入一帧。Web Bluetooth 没有写完成回调，用 Promise 链串行化；
+ * 单帧超过经验上限时按字节流分包（Ninebot 接收端按 0x5A 0xA5 重新组帧）。
+ */
+VehicleBleClient.prototype._writeWire = function (wire) {
+  const self = this;
+  const tx = this.tx;
+  if (!tx) return Promise.reject(new Error('蓝牙写入通道不可用'));
+
+  const useNoResponse = !!(tx.properties && tx.properties.writeWithoutResponse);
+  const chunks = [];
+  if (this.chunkedWrite && wire.length > WEB_WRITE_CHUNK) {
+    for (let offset = 0; offset < wire.length; offset += WEB_WRITE_CHUNK) {
+      chunks.push(wire.subarray(offset, Math.min(offset + WEB_WRITE_CHUNK, wire.length)));
+    }
+  } else {
+    chunks.push(wire);
+  }
+
+  const run = async function () {
+    for (let i = 0; i < chunks.length; i++) {
+      const data = chunks[i];
+      let sent = false;
+      if (useNoResponse && tx.writeValueWithoutResponse) {
+        try {
+          await tx.writeValueWithoutResponse(data);
+          sent = true;
+        } catch (error) {
+          self.listener.onLog('无响应写入失败，回退为带响应写入：' + error.message);
+        }
+      }
+      if (!sent) await tx.writeValue(data);
+      if (chunks.length > 1) await sleep(12);
+      if (self.writeListener) self.writeListener(chunks.length, i + 1);
+    }
+  };
+
+  const chained = this.writeChain.then(run, run);
+  // 保持链条不断裂，但把结果返回给调用者
+  this.writeChain = chained.catch(function () { /* 忽略，等待下一个写入 */ });
+  return chained;
+};
+
+VehicleBleClient.prototype._sendInitial = function (plain) {
+  return this._writeWire(this.encryption.encryptInitial(plain));
+};
+
+VehicleBleClient.prototype._sendEncrypted = function (plain) {
+  const counter = this._nextCounter();
+  return this._writeWire(this.encryption.encryptFrame(counter, plain));
+};
+
+VehicleBleClient.prototype._sendEncryptedRequest = function (plain) {
+  if (!this.pending) throw new Error('请求已失效');
+  const counter = this._nextCounter();
+  return this._writeWire(this.encryption.encryptFrame(counter, plain));
+};
+
+/* ---------------------------- 握手 / 配对 / 认证 ---------------------------- */
+
+VehicleBleClient.prototype.precomm = async function () {
+  const pending = this._newPending(function (frame) {
+    return frame.length >= 37 && frame[3] === 0x04 && frame[5] === 0x5b;
+  }, 6000, true);
+  await this._sendInitial(hexBytes('5AA5003E045B00'));
+  const frame = await pending;
+  this.savedKey = frame[6] !== 0;
+  this.authParameter = frame.subarray(7, 23).slice();
+  this.serialBytes = frame.subarray(23, 37).slice();
+  this.serial = String.fromCharCode.apply(null, Array.from(this.serialBytes))
+    .replace(/\0/g, '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{14}$/.test(this.serial)) {
+    throw new Error('车辆未返回有效的 14 字节序列号');
+  }
+  const identity = {
+    savedKey: this.savedKey,
+    authParameter: this.authParameter.slice(),
+    serialBytes: this.serialBytes.slice(),
+    serial: this.serial
+  };
+  this.listener.onIdentity(identity);
+  return identity;
+};
+
+VehicleBleClient.prototype.pair = async function (identity) {
+  if (!identity) throw new Error('车辆身份不可用');
+  const secret = new Uint8Array(32);
+  crypto.getRandomValues(secret);
+  this.encryption.establish(secret.subarray(0, 16), identity.authParameter);
+  this.counter = 2;
+  this.highestReceived = -1;
+  this.listener.onStatus('正在准备临时配对…');
+
+  for (let index = 0; index < 3; index++) {
+    await this._sendEncrypted(concatBytes(hexBytes('5AA50E3E045D00'), identity.serialBytes));
+    await sleep(510);
+  }
+
+  this.encryption.establishPairing(identity.authParameter);
+  this.receiveBuffer.reset();
+  this.highestReceived = -1;
+
+  const pending = this._newPending(function (frame) {
+    return frame.length >= 7 && frame[3] === 0x04 && frame[5] === 0x5c && frame[6] !== 0;
+  }, 60000, false);
+  // 需要拿到 request 对象才能设置 ignoreMacMismatch / interim，这里改用包装方式
+  const request = this.pending;
+  request.ignoreMacMismatch = true;
+  request.interim = (frame) => {
+    if (frame[6] === 0) this.listener.onStatus('请在车辆按键上确认配对，最多等待 60 秒…');
+  };
+  await this._sendEncryptedRequest(concatBytes(hexBytes('5AA5203E045C00'), secret));
+  this.listener.onStatus('配对请求已发送，请在车辆按键上确认…');
+
+  const reply = await pending;
+  if (reply[6] !== 1) throw new Error('车辆拒绝临时配对');
+  this.encryption.establish(secret.subarray(0, 16), identity.authParameter);
+  this.receiveBuffer.reset();
+  await this.authenticate(identity.serialBytes);
+  return secret.subarray(0, 16).slice();
+};
+
+/** 使用本机保存的密钥认证（Android 版走 Keystore，本移植版走 localStorage）。 */
+VehicleBleClient.prototype.login = async function (identity, key16) {
+  if (!identity.savedKey) throw new Error('车辆没有已保存的 BLE 密码，请先临时配对');
+  this.listener.onStatus('正在使用本机保存的密钥认证…');
+  this.encryption.establish(key16, identity.authParameter);
+  this.counter = 2;
+  this.highestReceived = -1;
+  await this.authenticate(identity.serialBytes);
+};
+
+VehicleBleClient.prototype.authenticate = async function (vehicleSerialBytes) {
+  const pending = this._newPending(function (frame) {
+    return frame.length >= 7 && frame[3] === 0x04 && frame[5] === 0x5d;
+  }, 6000, false);
+  const request = this.pending;
+  request.ignoreMacMismatch = true;
+  await this._sendEncryptedRequest(concatBytes(hexBytes('5AA50E3E045D00'), vehicleSerialBytes));
+  const frame = await pending;
+  if (frame[6] !== 1) throw new Error('车辆拒绝认证');
+  this.authenticated = true;
+  this.listener.onAuthenticated();
+};
+
+VehicleBleClient.prototype.reprecomm = async function () {
+  const identity = await this.precomm();
+  await this.authenticate(identity.serialBytes);
+  return identity;
+};
+
+/* ---------------------------- 帧构造辅助 ---------------------------- */
+
+VehicleBleClient.buildBoardPlainFrame = function (boardId, command, index, data) {
+  if (data.length > 255) throw new Error('IAP 单包数据超过 255 字节');
+  return concatBytes(new Uint8Array([
+    0x5a, 0xa5, data.length & 0xff, PROTOCOL2_BT_ID, boardId & 0xff,
+    command & 0xff, index & 0xff
+  ]), data);
+};
+
+function isIapAckCommand(command) { return command >= CMD_IAP_BEGIN && command <= 11; }
+
+function isMatchingIapAck(frame, minimumAckIndex) {
+  if (minimumAckIndex < 0 || frame[6] !== 0) return true;
+  if (frame.length < 11) return true;
+  return readIntLE(frame, 7) >= minimumAckIndex;
+}
+
+function requireIapSuccess(response, stage) {
+  if (!response || response.length < 7) throw new Error(stage + ' 应答过短');
+  const status = response[6];
+  if (status !== 0) throw new Error(stage + ' 被设备拒绝，status=' + status);
+}
+
+function iapPayload(response) {
+  if (!response || response.length <= 7) return new Uint8Array(0);
+  return response.subarray(7).slice();
+}
+
+function calculateIapCrc(data) {
+  let sum = 0;
+  for (let i = 0; i < data.length; i++) sum = (sum + data[i]) | 0;
+  return ~sum;
+}
+
+VehicleBleClient.prototype._sendBoardIapAndWait = async function (boardId, command, index, data,
+  timeoutMs, stage, minimumAckIndex) {
+  const pending = this._newPending(function (frame) {
+    return frame.length >= 7 && frame[3] === (boardId & 0xff) && frame[4] === PROTOCOL2_BT_ID &&
+      isIapAckCommand(frame[5]) && isMatchingIapAck(frame, minimumAckIndex);
+  }, timeoutMs, false);
+  try {
+    await this._sendEncryptedRequest(
+      VehicleBleClient.buildBoardPlainFrame(boardId, command, index, data));
+    return await pending;
+  } catch (error) {
+    throw new Error(stage + ' 失败：' + error.message);
+  }
+};
+
+VehicleBleClient.prototype._sendBoardIapNoWait = function (boardId, command, index, data) {
+  return this._sendEncrypted(VehicleBleClient.buildBoardPlainFrame(boardId, command, index, data));
+};
+
+/* ---------------------------- DIS OTA ---------------------------- */
+
+VehicleBleClient.prototype.startDisOta = async function (firmware, otaListener) {
+  if (!this.authenticated) throw new Error('车辆尚未完成 Encryption2 认证');
+  if (this.busy) throw new Error('已有 OTA 或诊断操作正在执行');
+  if (!firmware || firmware.length === 0) throw new Error('DIS 固件为空');
+  this.busy = true;
+  try {
+    await this._runDisOta(firmware, otaListener);
+  } finally {
+    this.busy = false;
+  }
+};
+
+VehicleBleClient.prototype._planDisChunks = function (firmwareLength, maxChunkLength) {
+  const ranges = [];
+  let offset = 0;
+  while (offset < firmwareLength) {
+    const remaining = firmwareLength - offset;
+    const sectorRemaining = DIS_FLASH_SECTOR_SIZE - (offset % DIS_FLASH_SECTOR_SIZE);
+    const len = Math.min(maxChunkLength, Math.min(sectorRemaining, remaining));
+    ranges.push([offset, len]);
+    offset += len;
+  }
+  return ranges;
+};
+
+VehicleBleClient.prototype._runDisOta = async function (firmware, otaListener) {
+  const crc = calculateIapCrc(firmware);
+  const useFast224 = this.fastMode;
+  const maxChunk = useFast224 ? DIS_IAP_FAST_LENGTH : DIS_IAP_LENGTH;
+  const chunks = this._planDisChunks(firmware.length, maxChunk);
+  const packetCount = chunks.length;
+  otaListener.onStage('DIS OTA：' + (useFast224 ? '224B 扇区对齐模式' : '128B 标准模式') +
+    '，size=' + firmware.length + '，packets=' + packetCount);
+
+  const beginPayload = new Uint8Array(4);
+  writeIntLE(beginPayload, 0, firmware.length);
+  const beginResponse = await this._sendBoardIapAndWait(DIS_BOARD_ID, CMD_IAP_BEGIN, 0,
+    beginPayload, DIS_BEGIN_TIMEOUT_MS, 'DIS IAP BEGIN', -1);
+  requireIapSuccess(beginResponse, 'DIS IAP BEGIN');
+
+  let retryCount = 0;
+  let lastPercent = -1;
+  let lastProgressAtMs = 0;
+  for (let packetIndex = 0; packetIndex < packetCount; packetIndex++) {
+    const range = chunks[packetIndex];
+    let chunk = firmware.subarray(range[0], range[0] + range[1]);
+    if (!useFast224 && chunk.length < DIS_IAP_LENGTH) {
+      const padded = new Uint8Array(DIS_IAP_LENGTH);
+      padded.set(chunk, 0);
+      chunk = padded;
+    }
+    const response = await this._sendBoardIapAndWait(DIS_BOARD_ID, CMD_IAP_WRITE,
+      packetIndex & 0xff, chunk, DIS_WRITE_TIMEOUT_MS, 'DIS IAP WRITE ' + packetIndex, -1);
+    const status = response[6];
+    if (status === 5 && retryCount < 3) {
+      retryCount++;
+      packetIndex--;
+      otaListener.onStage('DIS 请求重传，第 ' + (packetIndex + 1) + ' 包，重试 ' + retryCount + '/3');
+      continue;
+    }
+    if (status !== 0) {
+      throw new Error('DIS IAP WRITE 失败，status=' + status + '，packet=' + packetIndex);
+    }
+    retryCount = 0;
+    const completed = packetIndex + 1;
+    const percent = Math.min(99, Math.trunc(completed * 100 / packetCount));
+    const now = Date.now();
+    if (percent !== lastPercent || completed === packetCount ||
+      (now - lastProgressAtMs) >= DIS_PROGRESS_MIN_INTERVAL_MS) {
+      otaListener.onProgress(percent, completed, packetCount);
+      lastPercent = percent;
+      lastProgressAtMs = now;
+    }
+  }
+
+  otaListener.onStage('DIS 分包完成，发送 IAP CRC 0x' + (crc >>> 0).toString(16).toUpperCase().padStart(8, '0'));
+  const crcPayload = new Uint8Array(4);
+  writeIntLE(crcPayload, 0, crc);
+  const crcResponse = await this._sendBoardIapAndWait(DIS_BOARD_ID, CMD_IAP_CRC, 0,
+    crcPayload, DIS_CRC_TIMEOUT_MS, 'DIS IAP CRC', -1);
+  requireIapSuccess(crcResponse, 'DIS IAP CRC');
+
+  otaListener.onStage('DIS IAP CRC 成功，发送 IAP RESET');
+  await this._sendBoardIapNoWait(DIS_BOARD_ID, CMD_IAP_RESET, 0, new Uint8Array(0));
+  await sleep(IAP_RESET_SETTLE_MS);
+  otaListener.onProgress(100, packetCount, packetCount);
+  otaListener.onStage('DIS OTA 完成；若蓝牙断开，等待仪表重启');
+};
+
+/* ---------------------------- TFT OTA ---------------------------- */
+
+VehicleBleClient.prototype.startTftOta = async function (firmware, otaListener) {
+  if (!this.authenticated) throw new Error('车辆尚未完成 Encryption2 认证');
+  if (this.busy) throw new Error('已有固件操作正在执行');
+  if (!firmware || firmware.length === 0) throw new Error('TFT 固件为空');
+  this.busy = true;
+  try {
+    await this._runTftOta(firmware, otaListener);
+  } finally {
+    this.busy = false;
+  }
+};
+
+VehicleBleClient.prototype._runTftOta = async function (firmware, otaListener) {
+  const firmwareMd5 = md5(firmware);
+  const crc = calculateIapCrc(firmware);
+  const beginPayload = new Uint8Array(4 + firmwareMd5.length);
+  writeIntLE(beginPayload, 0, firmware.length);
+  beginPayload.set(firmwareMd5, 4);
+
+  otaListener.onStage('TFT OTA：trans_mode=5，IAP BEGIN，size=' + firmware.length);
+  const beginResponse = await this._sendBoardIapAndWait(TFT_BOARD_ID, CMD_IAP_BEGIN, 0,
+    beginPayload, TFT_BEGIN_TIMEOUT_MS, 'TFT IAP BEGIN', -1);
+  requireIapSuccess(beginResponse, 'TFT IAP BEGIN');
+
+  const beginData = iapPayload(beginResponse);
+  const newProtocol = beginData.length >= 3;
+  const responsePacketCount = newProtocol ? readU16LE(beginData, 1) : 0;
+  let resumeIndex = 0;
+  if (newProtocol && beginData.length >= 7 && (beginData[6] & 0x80) === 0) {
+    resumeIndex = readIntLE(beginData, 3);
+  }
+
+  const packetCount = Math.ceil(firmware.length / TFT_IAP_LENGTH);
+  let packetIndex = resumeIndex > 0 ? resumeIndex + 1 : 0;
+  if (packetIndex < 0 || packetIndex > packetCount) {
+    throw new Error('TFT 断点索引非法：' + resumeIndex + '/' + packetCount);
+  }
+  otaListener.onStage('TFT IAP BEGIN 成功；responsePackCount=' + responsePacketCount +
+    '，resumeIndex=' + resumeIndex + '，共 ' + packetCount + ' 包');
+
+  let retryCount = 0;
+  let lastPercent = -1;
+  while (packetIndex < packetCount) {
+    const offset = packetIndex * TFT_IAP_LENGTH;
+    const length = Math.min(TFT_IAP_LENGTH, firmware.length - offset);
+    const chunk = firmware.subarray(offset, offset + length);
+    const needResponse = !newProtocol || responsePacketCount === 0 ||
+      (packetIndex + 1) % responsePacketCount === 0 || packetIndex === packetCount - 1;
+    const indexField = !newProtocol ? packetIndex & 0xff
+      : responsePacketCount > 0 ? packetIndex % responsePacketCount : 0;
+
+    let ackStatus = 0;
+    let acknowledgedIndex = packetIndex;
+    if (needResponse) {
+      const minimumAckIndex = newProtocol && responsePacketCount > 0
+        ? Math.max(0, packetIndex - responsePacketCount + 1) : packetIndex;
+      const response = await this._sendBoardIapAndWait(TFT_BOARD_ID, CMD_IAP_WRITE,
+        indexField & 0xff, chunk, TFT_WRITE_TIMEOUT_MS, 'TFT IAP WRITE ' + packetIndex, minimumAckIndex);
+      ackStatus = response[6];
+      const responseData = iapPayload(response);
+      if (responseData.length >= 4) acknowledgedIndex = readIntLE(responseData, 0);
+    } else {
+      await this._sendBoardIapNoWait(TFT_BOARD_ID, CMD_IAP_WRITE, indexField & 0xff, chunk);
+    }
+
+    if (ackStatus === 5 && retryCount < 3) {
+      retryCount++;
+      packetIndex = acknowledgedIndex >= 0 && acknowledgedIndex < packetCount
+        ? acknowledgedIndex + 1 : packetIndex + 1;
+      otaListener.onStage('TFT 请求重传；已重试 ' + retryCount + '/3，从包 ' + packetIndex + ' 继续');
+      continue;
+    }
+    if (ackStatus !== 0) {
+      throw new Error('TFT IAP WRITE 失败，status=' + ackStatus + '，packet=' + packetIndex);
+    }
+    retryCount = 0;
+    packetIndex++;
+    const percent = Math.min(99, Math.trunc(packetIndex * 100 / packetCount));
+    if (percent !== lastPercent || packetIndex === packetCount) {
+      otaListener.onProgress(percent, packetIndex, packetCount);
+      lastPercent = percent;
+    }
+    if (packetIndex < packetCount) await sleep(TFT_SMALL_PACKET_INTERVAL_MS);
+  }
+
+  otaListener.onStage('TFT 分包完成，发送 IAP CRC 0x' + (crc >>> 0).toString(16).toUpperCase().padStart(8, '0'));
+  const crcPayload = new Uint8Array(4);
+  writeIntLE(crcPayload, 0, crc);
+  const crcResponse = await this._sendBoardIapAndWait(TFT_BOARD_ID, CMD_IAP_CRC, 0,
+    crcPayload, TFT_CRC_TIMEOUT_MS, 'TFT IAP CRC', -1);
+  requireIapSuccess(crcResponse, 'TFT IAP CRC');
+
+  otaListener.onStage('TFT IAP CRC 成功，发送 IAP RESET');
+  await this._sendBoardIapNoWait(TFT_BOARD_ID, CMD_IAP_RESET, 0, new Uint8Array(0));
+  await sleep(IAP_RESET_SETTLE_MS);
+  otaListener.onProgress(100, packetCount, packetCount);
+  otaListener.onStage('TFT OTA 完成；若蓝牙断开，等待仪表重启');
+};
+
+/* ---------------------------- 寄存器级诊断操作 ---------------------------- */
+
+VehicleBleClient.prototype._ensureReady = function (label) {
+  if (!this.authenticated) throw new Error('车辆尚未完成 Encryption2 认证');
+  if (this.busy) throw new Error(label || '已有固件或诊断操作正在执行');
+};
+
+/** 灯效（P 档灯 / 行车灯）：先读，必要时写回并逐项核对。 */
+VehicleBleClient.prototype.readLighting = async function () {
+  return this._exchangeLighting(null);
+};
+
+VehicleBleClient.prototype.setLighting = async function (state) {
+  if (!state) throw new Error('灯效设置不能为空');
+  return this._exchangeLighting(state);
+};
+
+VehicleBleClient.prototype.resetLighting = async function (zone) {
+  return this._exchangeLighting(LightingProtocol.defaultState(zone));
+};
+
+VehicleBleClient.prototype._exchangeLighting = async function (changed) {
+  this._ensureReady();
+  this.busy = true;
+  try {
+    let pending = this._newPending(LightingProtocol.isReply, 5000, false, true);
+    await this._sendEncryptedRequest(LightingProtocol.readRequest());
+    let settings = LightingProtocol.readSettings(await pending);
+    if (changed) {
+      const expected = LightingProtocol.withZone(settings, changed);
+      pending = this._newPending(LightingProtocol.isReply, 5000, false, true);
+      await this._sendEncryptedRequest(LightingProtocol.setRequest(expected));
+      settings = LightingProtocol.readSettings(await pending);
+      if (!LightingProtocol.sameSettings(expected, settings)) {
+        throw new Error('固件回执的模式或颜色与请求不一致');
+      }
+    }
+    return settings;
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** P 档呼吸灯颜色 */
+VehicleBleClient.prototype.readPBreathColor = async function () {
+  const response = await this._exchangePBreath(PBreathProtocol.readRequest(), null);
+  return PBreathProtocol.readColor(response);
+};
+
+VehicleBleClient.prototype.setPBreathColor = async function (red, green, blue) {
+  const response = await this._exchangePBreath(
+    PBreathProtocol.setRequest(red, green, blue), [red, green, blue]);
+  return PBreathProtocol.readColor(response);
+};
+
+VehicleBleClient.prototype.resetPBreathColor = async function () {
+  const response = await this._exchangePBreath(PBreathProtocol.resetRequest(),
+    [PBreathProtocol.DEFAULT_RED, PBreathProtocol.DEFAULT_GREEN, PBreathProtocol.DEFAULT_BLUE]);
+  return PBreathProtocol.readColor(response);
+};
+
+VehicleBleClient.prototype._exchangePBreath = async function (plain, expectedColor) {
+  this._ensureReady();
+  if (this.pending) throw new Error('上一条 BLE 请求尚未完成');
+  this.busy = true;
+  try {
+    const pending = this._newPending(function (frame) {
+      return frame.length >= 7 && frame[3] === PBreathProtocol.BOARD_ID &&
+        frame[4] === PBreathProtocol.BT_ID && frame[5] === PBreathProtocol.ACK_COMMAND &&
+        frame[6] === PBreathProtocol.INDEX;
+    }, 5000, false, true);
+    await this._sendEncryptedRequest(plain);
+    const response = await pending;
+    PBreathProtocol.readColor(response);
+    if (expectedColor && !PBreathProtocol.replyMatches(response,
+      expectedColor[0], expectedColor[1], expectedColor[2])) {
+      throw new Error('固件回执颜色与请求不一致');
+    }
+    return response;
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** MZ3 30 可控速度显示（DIS 寄存器 0xFE，魔数 0x5A01/0x5A00） */
+VehicleBleClient.prototype.readMz3SpeedUnlock = async function () {
+  return this._exchangeMz3SpeedUnlock(null);
+};
+
+VehicleBleClient.prototype.setMz3SpeedUnlock = async function (unlock) {
+  return this._exchangeMz3SpeedUnlock(unlock);
+};
+
+VehicleBleClient.prototype._exchangeMz3SpeedUnlock = async function (targetUnlock) {
+  this._ensureReady();
+  this.busy = true;
+  let active = null;
+  try {
+    const isReadAck = function (frame) {
+      return frame.length >= 9 && frame[3] === DIS_BOARD_ID && frame[4] === PROTOCOL2_BT_ID &&
+        frame[5] === CMD_READ_ACK && frame[6] === MZ3_SPEED_TOGGLE_REG;
+    };
+    const isWriteAck = function (frame) {
+      if (!frame || frame.length < 7 || frame[3] !== DIS_BOARD_ID ||
+        frame[4] !== PROTOCOL2_BT_ID || frame[5] !== CMD_WRITE_ACK) return false;
+      if (frame[6] === MZ3_SPEED_TOGGLE_REG) return true;
+      if (frame.length >= 8 && frame[7] === MZ3_SPEED_TOGGLE_REG) return true;
+      return frame.length === 7 && frame[6] === 0;
+    };
+
+    if (targetUnlock !== null) {
+      active = this._newPending(isWriteAck, 3000, false, false);
+      const magic = targetUnlock ? MZ3_SPEED_UNLOCK_MAGIC : MZ3_SPEED_LOCK_MAGIC;
+      const payload = new Uint8Array([magic & 0xff, (magic >>> 8) & 0xff]);
+      await this._sendEncryptedRequest(VehicleBleClient.buildBoardPlainFrame(
+        DIS_BOARD_ID, CMD_WRITE, MZ3_SPEED_TOGGLE_REG, payload));
+      await active;
+      await sleep(150);
+    }
+    active = this._newPending(isReadAck, 3000, false, false);
+    await this._sendEncryptedRequest(VehicleBleClient.buildBoardPlainFrame(
+      DIS_BOARD_ID, CMD_READ, MZ3_SPEED_TOGGLE_REG, new Uint8Array([0x02])));
+    const reply = await active;
+    const raw = readU16LE(reply, 7);
+    const unlocked = raw === MZ3_SPEED_UNLOCK_MAGIC;
+    if (targetUnlock !== null && unlocked !== targetUnlock) {
+      throw new Error('写入校验不一致（回读 0x' + raw.toString(16).toUpperCase() +
+        '），请确认已刷入 MZ3 30 可控速度显示固件');
+    }
+    return { unlocked: unlocked, rawValue: raw };
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** 灯条手柄 RGB（DIS handle 索引 142 / 157） */
+VehicleBleClient.prototype.setHandleRgbColors = async function (rgb1, rgb2) {
+  this._ensureReady();
+  if (!rgb1 || !rgb2 || rgb1.length !== 4 || rgb2.length !== 4) {
+    throw new Error('灯条颜色必须为 4 字节 RGBA/RGBW 数据');
+  }
+  this.busy = true;
+  try {
+    await this._sendEncrypted(VehicleBleClient.buildBoardPlainFrame(
+      DIS_BOARD_ID, CMD_WRITE_NR, DIS_HANDLE_RGB1_INDEX, rgb1));
+    await sleep(HANDLE_RGB_WRITE_INTERVAL_MS);
+    await this._sendEncrypted(VehicleBleClient.buildBoardPlainFrame(
+      DIS_BOARD_ID, CMD_WRITE_NR, DIS_HANDLE_RGB2_INDEX, rgb2));
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** 功率诊断 F4（只读） */
+VehicleBleClient.prototype.readPowerDiagnostic = async function () {
+  this._ensureReady();
+  this.busy = true;
+  try {
+    const pending = this._newPending(PowerDiagnosticProtocol.isReply, 2000, false, true);
+    await this._sendEncryptedRequest(PowerDiagnosticProtocol.readRequest());
+    return PowerDiagnosticProtocol.parseReply(await pending);
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** 功率峰值与爆闪 F5 */
+VehicleBleClient.prototype.readPowerPeak = async function () {
+  return this._exchangePowerPeak(null, false);
+};
+
+VehicleBleClient.prototype.setPowerPeak = async function (settings) {
+  if (!settings) throw new Error('功率爆闪设置不能为空');
+  return this._exchangePowerPeak(settings, false);
+};
+
+VehicleBleClient.prototype.clearPowerPeak = async function () {
+  return this._exchangePowerPeak(null, true);
+};
+
+VehicleBleClient.prototype._exchangePowerPeak = async function (settings, clearPeak) {
+  this._ensureReady();
+  this.busy = true;
+  try {
+    const pending = this._newPending(PowerPeakProtocol.isReply, 2000, false, true);
+    const request = clearPeak ? PowerPeakProtocol.clearPeakRequest()
+      : settings === null ? PowerPeakProtocol.readRequest()
+        : PowerPeakProtocol.setRequest(settings);
+    await this._sendEncryptedRequest(request);
+    const reply = PowerPeakProtocol.parseReply(await pending);
+    if (settings && !PowerPeakProtocol.sameSetting(settings, reply.settings)) {
+      throw new Error('功率爆闪设置回执与请求不一致');
+    }
+    if (clearPeak && (reply.flags !== 0 || reply.raw !== 0 || reply.peak !== 0 || reply.tick !== 0)) {
+      throw new Error('峰值清除回执未确认清空学习状态');
+    }
+    return reply;
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** 踏板爆闪 F2 / F3 */
+VehicleBleClient.prototype.readThrottleFlash = async function () {
+  return this._exchangeThrottleFlash(null);
+};
+
+VehicleBleClient.prototype.setThrottleFlash = async function (settings) {
+  if (!settings) throw new Error('油门爆闪设置不能为空');
+  return this._exchangeThrottleFlash(settings);
+};
+
+VehicleBleClient.prototype.readThrottleInputs = async function () {
+  this._ensureReady();
+  this.busy = true;
+  try {
+    const pending = this._newPending(ThrottleLightingProtocol.isInputsReply, 5000, false, true);
+    await this._sendEncryptedRequest(ThrottleLightingProtocol.readInputsRequest());
+    return ThrottleLightingProtocol.readInputs(await pending);
+  } finally {
+    this.busy = false;
+  }
+};
+
+VehicleBleClient.prototype._exchangeThrottleFlash = async function (changed) {
+  this._ensureReady();
+  this.busy = true;
+  try {
+    let pending = this._newPending(ThrottleLightingProtocol.isSettingsReply, 5000, false, true);
+    await this._sendEncryptedRequest(ThrottleLightingProtocol.readSettingsRequest());
+    let settings = ThrottleLightingProtocol.readSettings(await pending);
+    if (changed) {
+      pending = this._newPending(ThrottleLightingProtocol.isSettingsReply, 5000, false, true);
+      await this._sendEncryptedRequest(ThrottleLightingProtocol.setRequest(changed));
+      settings = ThrottleLightingProtocol.readSettings(await pending);
+      if (!ThrottleLightingProtocol.sameSetting(changed, settings)) {
+        throw new Error('油门爆闪回执与请求不一致');
+      }
+    }
+    return settings;
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** 仪表显示修复 F7：写入后必须独立回读一次才更新界面 */
+VehicleBleClient.prototype.readDisplayCap = async function () {
+  return this._exchangeDisplayCap(null);
+};
+
+VehicleBleClient.prototype.setDisplayCap = async function (enabled) {
+  return this._exchangeDisplayCap(enabled);
+};
+
+VehicleBleClient.prototype._exchangeDisplayCap = async function (enabled) {
+  this._ensureReady('请等待当前操作完成');
+  this.busy = true;
+  try {
+    let pending = this._newPending(DisplayCapProtocol.isReply, 2000, false, false);
+    await this._sendEncryptedRequest(enabled === null
+      ? DisplayCapProtocol.readRequest() : DisplayCapProtocol.setRequest(enabled));
+    let actual = DisplayCapProtocol.readEnabled(await pending);
+    if (enabled !== null) {
+      if (actual !== enabled) throw new Error('仪表显示修复写入未确认');
+      pending = this._newPending(DisplayCapProtocol.isReply, 2000, false, false);
+      await this._sendEncryptedRequest(DisplayCapProtocol.readRequest());
+      actual = DisplayCapProtocol.readEnabled(await pending);
+      if (actual !== enabled) throw new Error('仪表显示修复读取与写入不一致');
+    }
+    return actual;
+  } finally {
+    this.busy = false;
+  }
+};
+
+/** 车机 Wi-Fi 热点信息（0xE3 / 0xEB / 0xEF）。仅读取，不发起 Wi-Fi 刷写。 */
+VehicleBleClient.prototype.readTftWifiInfo = async function () {
+  this._ensureReady();
+  this.busy = true;
+  try {
+    const isReadAck = function (reg) {
+      return function (frame) {
+        return !!frame && frame.length >= 7 && frame[3] === TFT_BOARD_ID &&
+          frame[4] === PROTOCOL2_BT_ID && frame[5] === CMD_READ_ACK && frame[6] === reg;
+      };
+    };
+    const decode = function (frame) {
+      const maxLen = frame[2];
+      let text = '';
+      for (let i = 0; i < maxLen && 7 + i < frame.length && frame[7 + i] !== 0; i++) {
+        text += String.fromCharCode(frame[7 + i]);
+      }
+      return text.trim();
+    };
+
+    let pending = this._newPending(isReadAck(TFT_WIFI_SSID_REG), 3500, false, false);
+    await this._sendEncryptedRequest(VehicleBleClient.buildBoardPlainFrame(
+      TFT_BOARD_ID, CMD_READ, TFT_WIFI_SSID_REG, new Uint8Array([0x10])));
+    const ssidFrame = await pending;
+    const ssid = decode(ssidFrame);
+    if (!ssid) throw new Error('车机未返回有效 Wi-Fi SSID（可能不支持 Wi-Fi 高速刷写）');
+
+    pending = this._newPending(isReadAck(TFT_WIFI_PASS_REG), 3500, false, false);
+    await this._sendEncryptedRequest(VehicleBleClient.buildBoardPlainFrame(
+      TFT_BOARD_ID, CMD_READ, TFT_WIFI_PASS_REG, new Uint8Array([0x08])));
+    const password = decode(await pending);
+
+    let ip = '192.168.1.1';
+    try {
+      pending = this._newPending(isReadAck(TFT_WIFI_IP_REG), 2500, false, false);
+      await this._sendEncryptedRequest(VehicleBleClient.buildBoardPlainFrame(
+        TFT_BOARD_ID, CMD_READ, TFT_WIFI_IP_REG, new Uint8Array([0x04])));
+      const ipFrame = await pending;
+      if (ipFrame.length >= 11 && (ipFrame[2] & 0xff) >= 4) {
+        const b0 = ipFrame[7], b1 = ipFrame[8], b2 = ipFrame[9], b3 = ipFrame[10];
+        if ((b0 | b1 | b2 | b3) !== 0) {
+          ip = (b0 === 192 && b1 === 168)
+            ? b0 + '.' + b1 + '.' + b2 + '.' + b3
+            : b3 + '.' + b2 + '.' + b1 + '.' + b0;
+        }
+      }
+    } catch (ignored) { /* 回退到标准 SoftAP 网关 */ }
+    return { ssid: ssid, password: password, ip: ip };
+  } finally {
+    this.busy = false;
+  }
+};
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { VehicleBleClient, calculateIapCrc };
+}
+
+</script>
+<script>
+/* =============================================================================
+ *  NinebotDebug · Web Bluetooth 移植版 —— 界面与业务编排
+ * ========================================================================== */
+'use strict';
+
+/* ------------------------------ DOM 辅助 ------------------------------ */
+function $(id) { return document.getElementById(id); }
+
+function escapeHtml(text) {
+  return String(text == null ? '' : text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function hex2(value) { return (value & 0xff).toString(16).padStart(2, '0').toUpperCase(); }
+function rgbCss(r, g, b) { return 'rgb(' + r + ',' + g + ',' + b + ')'; }
+
+const STORAGE = {
+  profile: 'ninebotdebug.profile',
+  base: 'ninebotdebug.firmwareBase',
+  chunk: 'ninebotdebug.chunked',
+  fast: 'ninebotdebug.fast',
+  keys: 'ninebotdebug.keys',
+  notice: 'ninebotdebug.noticeAccepted'
+};
+
+const DEFAULT_FIRMWARE_BASE =
+  'https://cdn.jsdelivr.net/gh/EVWD1337/NinebotDebug@main/app/src/main/assets/';
+
+// 固件源候选：前一个是 Android 版默认源，后两个是同一仓库的镜像（网络受限时自动换源）
+const MIRROR_FIRMWARE_BASES = [
+  DEFAULT_FIRMWARE_BASE,
+  'https://raw.githubusercontent.com/EVWD1337/NinebotDebug/main/app/src/main/assets/',
+  'https://fastly.jsdelivr.net/gh/EVWD1337/NinebotDebug@main/app/src/main/assets/'
+];
+
+const state = {
+  profile: PROFILE.MZMIX2024,
+  device: null,
+  connected: false,
+  authenticated: false,
+  identity: null,
+  fileBytes: null,
+  fileName: '',
+  currentKey: null,
+  ota: null,
+  logLines: []
+};
+
+/* ------------------------------ 提示与日志 ------------------------------ */
+let toastTimer = null;
+function toast(message, isError) {
+  const node = $('toast');
+  node.textContent = message;
+  node.classList.toggle('err', !!isError);
+  node.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { node.classList.remove('show'); }, 2600);
+}
+
+function stamp() {
+  const now = new Date();
+  return String(now.getHours()).padStart(2, '0') + ':' +
+    String(now.getMinutes()).padStart(2, '0') + ':' +
+    String(now.getSeconds()).padStart(2, '0');
+}
+
+function log(message) {
+  const line = '[' + stamp() + '] ' + message;
+  state.logLines.push(line);
+  if (state.logLines.length > 1200) state.logLines.shift();
+  const node = $('log');
+  if (node) {
+    node.textContent = state.logLines.join('\n');
+    node.scrollTop = node.scrollHeight;
+  }
+}
+
+/* ------------------------------ 弹窗 ------------------------------ */
+let modalCleanup = null;
+let modalDismissible = true;
+
+function closeSheet() {
+  if (modalCleanup) {
+    try { modalCleanup(); } catch (ignored) { /* 清理回调异常不影响关闭 */ }
+    modalCleanup = null;
+  }
+  $('modalHost').classList.remove('show');
+  $('modal').innerHTML = '';
+}
+
+function openSheet(html, onMount, options) {
+  modalDismissible = !(options && options.dismissible === false);
+  modalCleanup = null;
+  const host = $('modalHost');
+  const sheet = $('modal');
+  sheet.innerHTML = html;
+  host.classList.add('show');
+  host.onclick = function (event) {
+    if (event.target === host && modalDismissible) closeSheet();
+  };
+  if (onMount) onMount(sheet);
+  return sheet;
+}
+
+function sheetHeader(title, sub) {
+  return '<h2>' + escapeHtml(title) + '</h2>' +
+    (sub ? '<p class="sheet-sub">' + sub + '</p>' : '');
+}
+
+function actionRow(actions) {
+  return '<div class="btn-row">' + actions.map(function (action) {
+    return '<button class="btn ' + (action.cls || '') + '" data-act="' + action.id + '"' +
+      (action.disabled ? ' disabled' : '') + '>' + escapeHtml(action.label) + '</button>';
+  }).join('') + '</div>';
+}
+
+/**
+ * 两步确认：与 Android 版一致，先确认再二次确认。
+ */
+function doubleConfirm(options) {
+  return new Promise(function (resolve) {
+    openSheet(
+      sheetHeader(options.title, options.sub) +
+      '<div class="body">' + options.body + '</div>' +
+      actionRow([
+        { id: 'cancel', label: '取消', cls: 'btn-quiet' },
+        { id: 'ok', label: options.confirmLabel || '继续', cls: options.danger ? 'btn-primary' : '' }
+      ]), function (sheet) {
+      sheet.querySelector('[data-act="cancel"]').onclick = function () {
+        closeSheet();
+        resolve(false);
+      };
+      sheet.querySelector('[data-act="ok"]').onclick = function () {
+        openSheet(
+          sheetHeader('再次确认', '这一步之后开始向车辆写入，中途断电可能导致变砖。') +
+          '<div class="body"><p>' + options.second + '</p>' +
+          '<ul><li>车辆已停稳、电量充足</li><li>手机屏幕保持常亮，不切后台</li>' +
+          '<li>刷写期间不要操作车辆按键</li></ul></div>' +
+          actionRow([
+            { id: 'cancel', label: '取消', cls: 'btn-quiet' },
+            { id: 'go', label: '确认刷写', cls: 'btn-primary' }
+          ]), function (inner) {
+          inner.querySelector('[data-act="cancel"]').onclick = function () {
+            closeSheet();
+            resolve(false);
+          };
+          inner.querySelector('[data-act="go"]').onclick = function () {
+            closeSheet();
+            resolve(true);
+          };
+        });
+      };
+    });
+  });
+}
+
+/* ------------------------------ 车型方案 ------------------------------ */
+function fillProfileSelect() {
+  const select = $('profileSelect');
+  select.innerHTML = PROFILE_ORDER.map(function (profile) {
+    return '<option value="' + escapeHtml(profile) + '">' + escapeHtml(profile) + '</option>';
+  }).join('');
+  select.value = state.profile;
+  select.onchange = function () {
+    state.profile = select.value;
+    localStorage.setItem(STORAGE.profile, state.profile);
+    refreshProfileUi();
+  };
+}
+
+function refreshProfileUi() {
+  const profile = state.profile;
+  $('fwProfileBadge').textContent = profile;
+  $('profileHint').textContent = '当前方案：' + profile;
+
+  const stock = FirmwareSelection.stock(profile);
+  const speed = FirmwareSelection.speed(profile);
+  $('stockHint').textContent = '原厂文件：' + stock.file;
+  $('fwProfileHint').textContent = '刷写前下载并校验 SHA-256（' + speed.file + '）。';
+
+  $('thirdPartyNote').textContent = FirmwareSelection.isThirdPartySpeed(profile)
+    ? '注意：该方案的速度固件为第三方修改版本，不是官方固件，功能与稳定性需自行确认。'
+    : '';
+
+  // DIS 速度按钮文案随方案变化
+  $('btnDisSpeed').textContent = 'DIS 速度解锁 · ' + profile;
+
+  // MZ3 / F2z 专属按钮按方案单独显隐
+  const isMz3 = profile === PROFILE.MZ3_30;
+  $('btnMz3Speed').classList.toggle('hidden', !isMz3);
+  $('mz3Card').classList.toggle('hidden', !isMz3);
+
+  const isF2z = profile === PROFILE.F2Z_110 || profile === PROFILE.F2Z_110MAX;
+  $('btnF2zRescue').classList.toggle('hidden', !isF2z);
+
+  // TFT 翻新固件
+  const hasTft = FirmwareSelection.hasTft(profile);
+  const tftAsset = (profile === PROFILE.MZMIX2024) ? ASSETS.MZMIX_TFT_MENU
+    : (profile === PROFILE.MZ3_30) ? ASSETS.MZ3_TFT_EGG
+      : FirmwareSelection.tft(profile);
+  $('btnTftStock').disabled = !hasTft;
+  $('btnTftEgg').disabled = !hasTft;
+  $('tftHint').textContent = hasTft
+    ? '当前方案 TFT 文件：' + (tftAsset ? tftAsset.file : '无')
+    : '当前方案没有内置 TFT 固件。';
+
+  $('btnTftStock').textContent = hasTft
+    ? 'TFT 原厂恢复 · ' + FirmwareSelection.tft(profile).file
+    : 'TFT 原厂恢复（该方案不支持）';
+
+  updateMz3Hint();
+  updateGating();
+}
+
+function updateMz3Hint() {
+  if (state.profile === PROFILE.MZ3_30) {
+    $('mz3Hint').textContent = state.authenticated
+      ? '切换 DIS 寄存器 0xFE 的 0x5A01 / 0x5A00 魔数'
+      : '认证成功后生效';
+  }
+}
+
+/* ------------------------------ BLE 客户端 ------------------------------ */
+const client = new VehicleBleClient({
+  onLog: function (message) { log(message); },
+  onStatus: function (message) {
+    $('deviceMeta').textContent = message;
+    log('状态：' + message);
+  },
+  onIdentity: function (identity) {
+    state.identity = identity;
+    const model = VehicleModelCatalog.displayName(identity.serial);
+    $('deviceName').textContent = model ? model : (client.deviceName || 'Ninebot 车辆');
+    $('deviceMeta').textContent = identity.serial + ' · 已识别，等待配对认证';
+    log('车辆 SN=' + identity.serial + ' savedKey=' + identity.savedKey +
+      ' model=' + (model || '未知型号'));
+    const auto = FirmwareSelection.autoProfile(identity.serial);
+    if (auto && auto !== state.profile) {
+      state.profile = auto;
+      $('profileSelect').value = auto;
+      localStorage.setItem(STORAGE.profile, auto);
+      log('已按车辆代号自动切换方案：' + auto);
+    }
+    refreshProfileUi();
+    updateGating();
+    tryStoredKeyLogin();
+  },
+  onAuthenticated: function () {
+    state.authenticated = true;
+    $('connPill').className = 'pill pill-ready';
+    $('connPill').textContent = '已认证';
+    $('deviceMeta').textContent = (state.identity ? state.identity.serial : '') + ' · Encryption2 已认证';
+    log('Encryption2 认证成功');
+    toast('车辆已认证');
+    updateGating();
+    if (state.profile === PROFILE.MZ3_30) {
+      refreshMz3State(true);
+    }
+  },
+  onDisconnected: function (reason) {
+    state.connected = false;
+    state.authenticated = false;
+    if (state.ota) state.ota.running = false;
+    $('connPill').className = 'pill pill-idle';
+    $('connPill').textContent = '未连接';
+    $('deviceDot').classList.remove('on');
+    $('deviceMeta').textContent = reason || '已断开';
+    log('断开：' + reason);
+    setOtaPanel(false);
+    updateGating();
+  }
+});
+
+function updateGating() {
+  const linked = state.connected;
+  const ready = state.authenticated;
+  $('btnPair').disabled = !linked || !state.identity || ready;
+  $('btnDisconnect').disabled = !linked;
+  $('mz3Toggle').disabled = !ready || state.profile !== PROFILE.MZ3_30;
+
+  const diagnosticButtons = ['btnPBreath', 'btnLightParking', 'btnLightRunning',
+    'btnPowerDiag', 'btnPowerPeak', 'btnDisplayCap', 'btnThrottleFlash', 'btnWifiInfo'];
+  diagnosticButtons.forEach(function (id) { $(id).disabled = !ready; });
+
+  const firmwareButtons = ['btnDisStock', 'btnTftStock', 'btnDisSpeed', 'btnMz3Speed',
+    'btnTftEgg', 'btnF2zRescue'];
+  firmwareButtons.forEach(function (id) {
+    const node = $(id);
+    if (id === 'btnTftStock' && !FirmwareSelection.hasTft(state.profile)) { node.disabled = true; return; }
+    node.disabled = !ready || (state.ota && state.ota.running);
+  });
+
+  $('btnWriteDisFile').disabled = !ready || !state.fileBytes;
+  $('btnWriteTftFile').disabled = !ready || !state.fileBytes;
+  $('btnSaveKey').disabled = !state.currentKey;
+}
+
+/* ------------------------------ 连接 / 配对 ------------------------------ */
+async function connectVehicle(unfiltered) {
+  if (state.ota && state.ota.running) {
+    toast('刷写进行中，不能重新连接', true);
+    return;
+  }
+  try {
+    const device = await VehicleBleClient.requestDevice(unfiltered, null);
+    if (!device) return;
+    state.device = device;
+    $('deviceName').textContent = device.name || 'N/A';
+    $('deviceMeta').textContent = '正在连接…';
+    $('btnConnect').disabled = true;
+    $('btnRescan').disabled = true;
+    await client.connect(device, device.name);
+    state.connected = true;
+    $('deviceDot').classList.add('on');
+    $('connPill').className = 'pill pill-linked';
+    $('connPill').textContent = '已连接';
+    log('GATT 已连接：' + (device.name || '未命名设备'));
+    toast('已连接，正在读取车辆身份');
+  } catch (error) {
+    const message = String(error && error.message ? error.message : error);
+    if (/cancel/i.test(message) || /chooser/i.test(message)) {
+      toast('已取消选择设备');
+      $('deviceMeta').textContent = '未选择车辆';
+    } else {
+      toast(message, true);
+      log('连接失败：' + message);
+      $('deviceMeta').textContent = message;
+    }
+  } finally {
+    $('btnConnect').disabled = false;
+    $('btnRescan').disabled = false;
+    updateGating();
+  }
+}
+
+async function pairVehicle() {
+  if (!state.identity) { toast('尚未读取车辆身份', true); return; }
+  try {
+    const secret = await client.pair(state.identity);
+    state.currentKey = secret;
+    saveKeyForDevice(state.identity.serial, secret);
+    toast('配对认证成功');
+    log('临时配对完成，密钥已保存到本机');
+  } catch (error) {
+    log('配对失败：' + error.message);
+    toast(error.message, true);
+  } finally {
+    updateGating();
+  }
+}
+
+/* ---------------------------- 本机密钥（localStorage） ---------------------------- */
+function loadKeyMap() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE.keys) || '{}') || {};
+  } catch (error) {
+    return {};
+  }
+}
+function saveKeyForDevice(serial, keyBytes) {
+  const map = loadKeyMap();
+  map[serial] = bytesHex(keyBytes);
+  localStorage.setItem(STORAGE.keys, JSON.stringify(map));
+  refreshKeyInfo();
+}
+
+/**
+ * 与 Android 版 Keystore 一样，本机保存过密钥就直接用它认证；
+ * 失败则回退到手动配对。
+ */
+async function tryStoredKeyLogin() {
+  if (!state.identity || !state.identity.savedKey) return;
+  const map = loadKeyMap();
+  const stored = map[state.identity.serial];
+  if (!stored || stored.length !== 32) return;
+  try {
+    log('检测到本机保存的配对密钥，尝试直接认证…');
+    await client.login(state.identity, hexBytes(stored));
+    state.currentKey = hexBytes(stored);
+    toast('已用本机密钥完成认证');
+  } catch (error) {
+    log('本机密钥认证失败（' + error.message + '），请手动配对');
+    toast('本机密钥失效，请重新配对认证', true);
+    updateGating();
+  }
+}
+
+function refreshKeyInfo() {
+  const map = loadKeyMap();
+  const serial = state.identity ? state.identity.serial : null;
+  const has = serial && map[serial];
+  $('keyInfo').textContent = has ? (serial + ' · ' + map[serial].slice(0, 8) + '…') : '无';
+}
+
+/* ------------------------------ 固件下载 ------------------------------ */
+const firmwareCache = new Map();
+
+function sha256Hex(bytes) {
+  if (window.crypto && crypto.subtle) {
+    return crypto.subtle.digest('SHA-256', bytes).then(function (buffer) {
+      return bytesHex(new Uint8Array(buffer));
+    });
+  }
+  return Promise.reject(new Error('当前环境缺少 SHA-256 实现，无法校验固件'));
+}
+
+async function fetchFirmware(asset, onStage) {
+  if (firmwareCache.has(asset.file)) return firmwareCache.get(asset.file);
+  const saved = (localStorage.getItem(STORAGE.base) || '').trim();
+  const custom = saved && saved !== DEFAULT_FIRMWARE_BASE ? saved : '';
+  const bases = custom ? [custom] : MIRROR_FIRMWARE_BASES.slice();
+  let lastError = null;
+  for (let i = 0; i < bases.length; i++) {
+    const base = bases[i];
+    const url = base.replace(/\/+$/, '') + '/' + asset.file;
+    try {
+      const bytes = await downloadFirmware(url, asset, onStage);
+      if (bytes.length !== asset.size) {
+        throw new Error('固件长度不符：期望 ' + asset.size + '，实际 ' + bytes.length);
+      }
+      const digest = await sha256Hex(bytes);
+      if (digest !== asset.sha) {
+        throw new Error('SHA-256 校验失败，已阻止刷写\n期望 ' + asset.sha + '\n实际 ' + digest);
+      }
+      log('SHA-256 校验通过 ' + asset.file + ' (' + bytes.length + ' 字节)');
+      firmwareCache.set(asset.file, bytes);
+      return bytes;
+    } catch (error) {
+      lastError = error;
+      log('固件源不可用（' + base + '）：' + (error && error.message ? error.message : error));
+    }
+  }
+  throw new Error((lastError && lastError.message ? lastError.message : '固件下载失败') +
+    '\n（已尝试 ' + bases.length + ' 个固件源，可在设置里手动更换）');
+}
+
+async function downloadFirmware(url, asset, onStage) {
+  onStage('下载固件 ' + asset.file + ' …');
+  log('GET ' + url);
+  const response = await fetch(url, { cache: 'force-cache' });
+  if (!response.ok) throw new Error('下载失败 HTTP ' + response.status + '（可在设置里更换固件源）');
+  const total = Number(response.headers.get('content-length') || asset.size || 0);
+  const reader = response.body && response.body.getReader ? response.body.getReader() : null;
+  let bytes;
+  if (reader) {
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value);
+      received += step.value.length;
+      if (total > 0) {
+        const percent = Math.min(99, Math.trunc(received * 100 / total));
+        onStage('下载固件 ' + percent + '%（' + received + '/' + total + ' 字节）');
+      }
+    }
+    let length = 0;
+    chunks.forEach(function (chunk) { length += chunk.length; });
+    bytes = new Uint8Array(length);
+    let offset = 0;
+    chunks.forEach(function (chunk) { bytes.set(chunk, offset); offset += chunk.length; });
+  } else {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  }
+  return bytes;
+}
+
+/* ------------------------------ OTA 面板 ------------------------------ */
+function setOtaPanel(visible) {
+  $('otaPanel').classList.toggle('show', !!visible);
+}
+
+function startOtaPanel(title, packetTotal) {
+  state.ota = {
+    running: true,
+    title: title,
+    startAt: Date.now(),
+    packets: 0,
+    total: packetTotal || 0,
+    stage: ''
+  };
+  $('otaTitle').textContent = title;
+  $('otaPercent').textContent = '0%';
+  $('otaBar').style.width = '0%';
+  $('otaStage').textContent = '准备中…';
+  $('otaCount').textContent = '0 / ' + (packetTotal || 0);
+  $('otaEta').textContent = '剩余 --:--';
+  setOtaPanel(true);
+  updateGating();
+}
+
+function updateOtaProgress(percent, done, total) {
+  if (!state.ota) return;
+  state.ota.packets = done;
+  state.ota.total = total;
+  $('otaPercent').textContent = percent + '%';
+  $('otaBar').style.width = Math.max(2, percent) + '%';
+  $('otaCount').textContent = done + ' / ' + total;
+  const elapsed = (Date.now() - state.ota.startAt) / 1000;
+  if (percent > 1) {
+    const remaining = Math.max(0, elapsed * (100 - percent) / percent);
+    const minutes = Math.floor(remaining / 60);
+    const seconds = Math.round(remaining % 60);
+    $('otaEta').textContent = '剩余 ' + minutes + ':' + String(seconds).padStart(2, '0');
+  }
+}
+
+function updateOtaStage(stage) {
+  if (!state.ota) return;
+  state.ota.stage = stage;
+  $('otaStage').textContent = stage;
+  log(stage);
+}
+
+function finishOtaPanel(success, message) {
+  if (!state.ota) return;
+  state.ota.running = false;
+  $('otaStage').textContent = message;
+  if (success) {
+    $('otaPercent').textContent = '100%';
+    $('otaBar').style.width = '100%';
+    $('otaEta').textContent = '完成';
+  } else {
+    $('otaTitle').textContent = state.ota.title + ' · 失败';
+    $('otaEta').textContent = '已中断';
+  }
+  updateGating();
+  setTimeout(function () {
+    if (!state.ota || !state.ota.running) setOtaPanel(false);
+  }, success ? 6000 : 20000);
+}
+
+/* ------------------------------ 刷写流程 ------------------------------ */
+function otaListener(title) {
+  return {
+    onStage: function (stage) { updateOtaStage(stage); },
+    onProgress: function (percent, done, total) { updateOtaProgress(percent, done, total); }
+  };
+}
+
+async function flashAsset(kind, asset, label) {
+  if (!client.isAuthenticated()) { toast('请先完成配对认证', true); return; }
+  if (state.ota && state.ota.running) { toast('已有刷写任务在进行', true); return; }
+  if (!asset) { toast('当前方案没有对应固件', true); return; }
+  try {
+    startOtaPanel('准备固件 ' + asset.file, 0);
+    const firmware = await fetchFirmware(asset, updateOtaStage);
+    setOtaPanel(false);
+    const packets = Math.ceil(firmware.length / 128);
+    const perPacketMs = kind === 'tft' ? 45 : 75;
+    const minutes = Math.max(1, Math.round(packets * perPacketMs / 60000));
+    const confirmed = await doubleConfirm({
+      title: label,
+      sub: escapeHtml(asset.file) + ' · ' + firmware.length + ' 字节 · ' + packets + ' 包',
+      body: '<p>即将把该固件写入车辆' + (kind === 'tft' ? '仪表（TFT）' : '控制器（DIS）') +
+        '，预计耗时约 ' + minutes + ' 分钟（取决于蓝牙吞吐）。</p>' +
+        '<p class="note">SHA-256 已校验：' + escapeHtml(asset.sha.slice(0, 16)) + '…</p>',
+      confirmLabel: '开始刷写',
+      danger: true,
+      second: '文件 SHA-256 已校验通过，确认开始写入 ' + escapeHtml(asset.file) + '。'
+    });
+    if (!confirmed) {
+      log('用户取消刷写 ' + asset.file);
+      return;
+    }
+    startOtaPanel(label, 0);
+    log('开始刷写 ' + asset.file);
+    if (kind === 'tft') await client.startTftOta(firmware, otaListener(label));
+    else await client.startDisOta(firmware, otaListener(label));
+    finishOtaPanel(true, '刷写完成，等待车辆/仪表重启');
+    toast('刷写完成');
+  } catch (error) {
+    log('刷写失败：' + error.message);
+    finishOtaPanel(false, error.message);
+    toast(error.message.split('\n')[0], true);
+  } finally {
+    updateGating();
+  }
+}
+
+async function flashLocalFile(kind) {
+  if (!state.fileBytes) { toast('请先选择固件文件', true); return; }
+  const label = (kind === 'tft' ? 'TFT 本地固件' : 'DIS 本地固件') + ' · ' + state.fileName;
+  await flashBytes(kind, state.fileBytes, label, false);
+}
+
+async function flashBytes(kind, bytes, label, verified) {
+  if (!client.isAuthenticated()) { toast('请先完成配对认证', true); return; }
+  if (state.ota && state.ota.running) { toast('已有刷写任务在进行', true); return; }
+  const confirmed = await doubleConfirm({
+    title: label,
+    sub: bytes.length + ' 字节',
+    body: '<p>即将写入' + (kind === 'tft' ? '仪表（TFT）' : '控制器（DIS）') + '。</p>' +
+      (verified ? '' : '<p class="note-error">本地文件未做来源校验，写错目标板可能导致变砖。</p>'),
+    confirmLabel: '开始刷写',
+    danger: true,
+    second: '确认写入 ' + escapeHtml(label) + '。'
+  });
+  if (!confirmed) return;
+  try {
+    startOtaPanel(label, 0);
+    log('开始刷写本地文件 ' + state.fileName + '（' + bytes.length + ' 字节）');
+    if (kind === 'tft') await client.startTftOta(bytes, otaListener(label));
+    else await client.startDisOta(bytes, otaListener(label));
+    finishOtaPanel(true, '刷写完成，等待车辆/仪表重启');
+    toast('刷写完成');
+  } catch (error) {
+    log('刷写失败：' + error.message);
+    finishOtaPanel(false, error.message);
+    toast(error.message.split('\n')[0], true);
+  } finally {
+    updateGating();
+  }
+}
+
+/* ------------------------------ MZ3 速度切换 ------------------------------ */
+async function refreshMz3State(silent) {
+  if (!client.isAuthenticated() || state.profile !== PROFILE.MZ3_30) return;
+  try {
+    const result = await client.readMz3SpeedUnlock();
+    $('mz3Toggle').checked = result.unlocked;
+    $('mz3Value').textContent = '寄存器 0xFE 当前值：0x' +
+      result.rawValue.toString(16).toUpperCase().padStart(4, '0') +
+      (result.unlocked ? '（速度显示已解锁）' : '（原厂锁定）');
+  } catch (error) {
+    if (!silent) toast(error.message, true);
+    log('读取 0xFE 失败：' + error.message);
+  }
+}
+
+async function toggleMz3(checked) {
+  try {
+    const result = await client.setMz3SpeedUnlock(checked);
+    $('mz3Toggle').checked = result.unlocked;
+    $('mz3Value').textContent = '寄存器 0xFE 当前值：0x' +
+      result.rawValue.toString(16).toUpperCase().padStart(4, '0') +
+      (result.unlocked ? '（速度显示已解锁）' : '（原厂锁定）');
+    toast(result.unlocked ? '已切换到解锁状态' : '已切换到原厂状态');
+  } catch (error) {
+    toast(error.message, true);
+    log('切换 0xFE 失败：' + error.message);
+    refreshMz3State(true);
+  } finally {
+    updateGating();
+  }
+}
+
+/* ------------------------------ P 档呼吸灯 ------------------------------ */
+function openPBreathDialog() {
+  openSheet(
+    sheetHeader('P 档呼吸灯颜色', '写入 F0 寄存器（RGB），车辆回执必须与请求一致。') +
+    '<div class="color-preview" id="preview" style="background:#FF69B4">#FF69B4</div>' +
+    '<label class="field"><span>颜色</span><input type="color" id="color" value="#ff69b4"></label>' +
+    actionRow([
+      { id: 'read', label: '读取', cls: 'btn-ghost' },
+      { id: 'reset', label: '默认', cls: 'btn-quiet' }
+    ]) +
+    actionRow([{ id: 'write', label: '写入颜色', cls: 'btn-primary' }]) +
+    '<p class="note" id="result" style="margin-top:10px">尚未读取。</p>',
+    function (sheet) {
+      const colorInput = sheet.querySelector('#color');
+      const preview = sheet.querySelector('#preview');
+      const result = sheet.querySelector('#result');
+      colorInput.oninput = function () {
+        preview.style.background = colorInput.value;
+        preview.textContent = colorInput.value.toUpperCase();
+      };
+      const rgb = function () {
+        const value = colorInput.value;
+        return [parseInt(value.substr(1, 2), 16), parseInt(value.substr(3, 2), 16),
+          parseInt(value.substr(5, 2), 16)];
+      };
+      const show = function (arr, prefix) {
+        const css = rgbCss(arr[0], arr[1], arr[2]);
+        preview.style.background = css;
+        colorInput.value = '#' + hex2(arr[0]) + hex2(arr[1]) + hex2(arr[2]);
+        preview.textContent = colorInput.value.toUpperCase();
+        result.textContent = prefix + ' R=' + arr[0] + ' G=' + arr[1] + ' B=' + arr[2];
+      };
+      sheet.querySelector('[data-act="read"]').onclick = async function () {
+        try {
+          const arr = await client.readPBreathColor();
+          show(arr, '当前颜色：');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="write"]').onclick = async function () {
+        const value = rgb();
+        try {
+          const arr = await client.setPBreathColor(value[0], value[1], value[2]);
+          show(arr, '写入并回读：');
+          toast('P 档呼吸灯颜色已写入');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="reset"]').onclick = async function () {
+        try {
+          const arr = await client.resetPBreathColor();
+          show(arr, '已恢复默认：');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+    }
+  );
+}
+
+/* ------------------------------ 灯效编辑 ------------------------------ */
+const LIGHTING_MODES = ['常亮', '爆闪', '呼吸', '双色交替', '彩虹'];
+
+function openLightingDialog(zone) {
+  const title = LightingProtocol.zoneName(zone) + ' 灯效';
+  openSheet(
+    sheetHeader(title, 'F1 灯效寄存器：模式 / 主色 / 副色 / 爆闪频率。') +
+    '<label class="field"><span>模式</span><select id="mode">' +
+    LIGHTING_MODES.map(function (name, index) {
+      return '<option value="' + index + '">' + name + '</option>';
+    }).join('') + '</select></label>' +
+    '<label class="field"><span>主色</span><input type="color" id="c1" value="#ff69b4"></label>' +
+    '<label class="field"><span>副色（双色交替 / 呼吸渐变用）</span><input type="color" id="c2" value="#00d7ff"></label>' +
+    '<label class="field"><span>爆闪频率 <b id="hzLabel">4</b> Hz</span>' +
+    '<input type="range" id="hz" min="1" max="10" step="1" value="4"></label>' +
+    actionRow([
+      { id: 'read', label: '读取', cls: 'btn-ghost' },
+      { id: 'reset', label: '恢复默认', cls: 'btn-quiet' }
+    ]) +
+    actionRow([{ id: 'write', label: '写入', cls: 'btn-primary' }]) +
+    '<p class="note" id="result" style="margin-top:10px">尚未读取。</p>',
+    function (sheet) {
+      const modeNode = sheet.querySelector('#mode');
+      const c1 = sheet.querySelector('#c1');
+      const c2 = sheet.querySelector('#c2');
+      const hz = sheet.querySelector('#hz');
+      const hzLabel = sheet.querySelector('#hzLabel');
+      const result = sheet.querySelector('#result');
+      hz.oninput = function () { hzLabel.textContent = hz.value; };
+
+      const setFromState = function (s, prefix) {
+        modeNode.value = String(s.mode);
+        c1.value = '#' + hex2(s.red) + hex2(s.green) + hex2(s.blue);
+        c2.value = '#' + hex2(s.secondRed) + hex2(s.secondGreen) + hex2(s.secondBlue);
+        hz.value = String(s.strobeHz);
+        hzLabel.textContent = String(s.strobeHz);
+        result.textContent = prefix + LightingProtocol.modeName(s.mode) + ' · 主色 ' +
+          c1.value.toUpperCase() + ' · 副色 ' + c2.value.toUpperCase() + ' · ' + s.strobeHz + ' Hz';
+      };
+      const readState = function () {
+        return LightingProtocol.state(zone, Number(modeNode.value),
+          parseInt(c1.value.substr(1, 2), 16), parseInt(c1.value.substr(3, 2), 16),
+          parseInt(c1.value.substr(5, 2), 16),
+          parseInt(c2.value.substr(1, 2), 16), parseInt(c2.value.substr(3, 2), 16),
+          parseInt(c2.value.substr(5, 2), 16), Number(hz.value));
+      };
+      sheet.querySelector('[data-act="read"]').onclick = async function () {
+        try {
+          const settings = await client.readLighting();
+          setFromState(zone === 0 ? settings.parking : settings.running, '当前：');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="write"]').onclick = async function () {
+        try {
+          const settings = await client.setLighting(readState());
+          setFromState(zone === 0 ? settings.parking : settings.running, '写入并回读：');
+          toast(title + ' 已写入');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="reset"]').onclick = async function () {
+        try {
+          const settings = await client.resetLighting(zone);
+          setFromState(zone === 0 ? settings.parking : settings.running, '已恢复默认：');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+    }
+  );
+}
+
+/* ------------------------------ 功率诊断 ------------------------------ */
+function openPowerDiagnosticDialog() {
+  openSheet(
+    sheetHeader('功率诊断', 'F4 只读采样。自动轮询每秒读取一次，关闭对话框即停止。') +
+    '<div class="monitor">' +
+    '<div><span>状态位</span><strong id="status">—</strong></div>' +
+    '<div><span>归一化</span><strong id="norm">—</strong></div>' +
+    '<div><span>原始值</span><strong id="raw">—</strong></div>' +
+    '<div><span>除数</span><strong id="div">—</strong></div>' +
+    '<div><span>tick</span><strong id="tick">—</strong></div>' +
+    '<div><span>功率（估）</span><strong id="power">—</strong></div>' +
+    '</div>' +
+    '<div class="switch-row" style="border:none;padding-left:0">' +
+    '<div><div class="switch-label">自动轮询</div><div class="switch-hint">每秒读一次，写入操作会自动暂停</div></div>' +
+    '<label class="switch"><input type="checkbox" id="poll"><i></i></label></div>' +
+    actionRow([{ id: 'read', label: '立即读取', cls: 'btn-primary' }, { id: 'close', label: '关闭', cls: 'btn-quiet' }]) +
+    '<p class="note" id="result" style="margin-top:10px">—</p>',
+    function (sheet) {
+      let timer = null;
+      let running = false;
+      const result = sheet.querySelector('#result');
+      const apply = function (data) {
+        $('status').textContent = '0x' + data.status.toString(16).toUpperCase();
+        $('norm').textContent = String(data.normalized);
+        $('raw').textContent = String(data.raw);
+        $('div').textContent = String(data.divisor);
+        $('tick').textContent = String(data.tick);
+        const watts = data.divisor > 0 ? (data.raw / data.divisor) : null;
+        $('power').textContent = watts == null ? '—' : watts.toFixed(1) + ' W';
+        result.textContent = '更新于 ' + stamp();
+      };
+      const readOnce = async function () {
+        try {
+          apply(await client.readPowerDiagnostic());
+        } catch (error) {
+          result.textContent = error.message;
+        }
+      };
+      sheet.querySelector('#read').onclick = readOnce;
+      sheet.querySelector('#close').onclick = function () { closeSheet(); };
+      sheet.querySelector('#poll').onchange = function (event) {
+        running = event.target.checked;
+        clearInterval(timer);
+        if (running) {
+          readOnce();
+          timer = setInterval(readOnce, 1000);
+        }
+      };
+      modalCleanup = function () { clearInterval(timer); };
+      readOnce();
+    }
+  );
+}
+
+/* ------------------------------ 功率峰值 ------------------------------ */
+function openPowerPeakDialog() {
+  openPeakSheet();
+}
+
+async function openPeakSheet() {
+  let current = PowerPeakProtocol.defaults();
+  openSheet(
+    sheetHeader('功率峰值与爆闪', 'F5：学习峰值功率，超过阈值时按颜色爆闪。') +
+    '<div class="switch-row" style="padding-top:0"><div><div class="switch-label">启用峰值爆闪</div></div>' +
+    '<label class="switch"><input type="checkbox" id="enabled"><i></i></label></div>' +
+    '<label class="field"><span>触发阈值（% 峰值）</span><input type="number" id="threshold" min="0" max="100" value="50"></label>' +
+    '<label class="field"><span>模式</span><select id="mode">' +
+    LIGHTING_MODES.map(function (name, index) { return '<option value="' + index + '">' + name + '</option>'; }).join('') +
+    '</select></label>' +
+    '<label class="field"><span>主色</span><input type="color" id="c1" value="#ff69b4"></label>' +
+    '<label class="field"><span>副色</span><input type="color" id="c2" value="#00d7ff"></label>' +
+    '<label class="field"><span>爆闪频率 <b id="hzLabel">4</b> Hz</span><input type="range" id="hz" min="1" max="10" value="4"></label>' +
+    '<div class="monitor"><div><span>当前原始</span><strong id="raw">—</strong></div>' +
+    '<div><span>学习峰值</span><strong id="peak">—</strong></div>' +
+    '<div><span>百分比</span><strong id="percent">—</strong></div>' +
+    '<div><span>状态位</span><strong id="flags">—</strong></div></div>' +
+    actionRow([{ id: 'read', label: '读取', cls: 'btn-ghost' }, { id: 'clear', label: '清除峰值', cls: 'btn-quiet' }]) +
+    actionRow([{ id: 'write', label: '写入设置', cls: 'btn-primary' }]) +
+    '<p class="note" id="result" style="margin-top:10px">尚未读取。</p>',
+    async function (sheet) {
+      const enabled = sheet.querySelector('#enabled');
+      const threshold = sheet.querySelector('#threshold');
+      const mode = sheet.querySelector('#mode');
+      const c1 = sheet.querySelector('#c1');
+      const c2 = sheet.querySelector('#c2');
+      const hz = sheet.querySelector('#hz');
+      const hzLabel = sheet.querySelector('#hzLabel');
+      const result = sheet.querySelector('#result');
+      hz.oninput = function () { hzLabel.textContent = hz.value; };
+
+      const fill = function (s) {
+        enabled.checked = s.enabled;
+        threshold.value = s.thresholdPercent;
+        mode.value = String(s.mode);
+        c1.value = '#' + hex2(s.red) + hex2(s.green) + hex2(s.blue);
+        c2.value = '#' + hex2(s.secondRed) + hex2(s.secondGreen) + hex2(s.secondBlue);
+        hz.value = String(s.strobeHz);
+        hzLabel.textContent = String(s.strobeHz);
+      };
+      const applyReply = function (reply) {
+        fill(reply.settings);
+        $('raw').textContent = String(reply.raw);
+        $('peak').textContent = String(reply.peak);
+        $('percent').textContent = reply.percent + '%';
+        $('flags').textContent = '0x' + reply.flags.toString(16).toUpperCase();
+        result.textContent = '更新于 ' + stamp();
+      };
+      const build = function () {
+        return PowerPeakProtocol.settings(enabled.checked, Number(threshold.value), Number(mode.value),
+          parseInt(c1.value.substr(1, 2), 16), parseInt(c1.value.substr(3, 2), 16),
+          parseInt(c1.value.substr(5, 2), 16),
+          parseInt(c2.value.substr(1, 2), 16), parseInt(c2.value.substr(3, 2), 16),
+          parseInt(c2.value.substr(5, 2), 16), Number(hz.value));
+      };
+      sheet.querySelector('[data-act="read"]').onclick = async function () {
+        try { applyReply(await client.readPowerPeak()); }
+        catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="write"]').onclick = async function () {
+        try {
+          applyReply(await client.setPowerPeak(build()));
+          toast('功率爆闪设置已写入');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="clear"]').onclick = async function () {
+        try {
+          applyReply(await client.clearPowerPeak());
+          toast('峰值已清除');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      try {
+        const reply = await client.readPowerPeak();
+        applyReply(reply);
+      } catch (error) {
+        fill(current);
+        result.textContent = '读取失败（车辆可能未刷入 F5 功能）：' + error.message;
+      }
+    }
+  );
+}
+
+/* ------------------------------ 仪表显示修复 ------------------------------ */
+function openDisplayCapDialog() {
+  openSheet(
+    sheetHeader('仪表显示修复', 'F7：写入后再独立回读一次，两者一致才更新状态。') +
+    '<div class="switch-row" style="padding-top:0">' +
+    '<div><div class="switch-label">修复显示（限速 25 km/h 语义）</div>' +
+    '<div class="switch-hint">仅对支持该寄存器的固件有效</div></div>' +
+    '<label class="switch"><input type="checkbox" id="enabled" disabled><i></i></label></div>' +
+    actionRow([{ id: 'read', label: '读取', cls: 'btn-ghost' }, { id: 'write', label: '写入', cls: 'btn-primary' }]) +
+    '<p class="note" id="result" style="margin-top:10px">未启用 TFT CAP 修复：未读取</p>',
+    function (sheet) {
+      const enabled = sheet.querySelector('#enabled');
+      const result = sheet.querySelector('#result');
+      enabled.disabled = true;
+      sheet.querySelector('[data-act="read"]').onclick = async function () {
+        try {
+          const value = await client.readDisplayCap();
+          enabled.checked = value;
+          result.textContent = value ? '已启用（回读确认）' : '已关闭（回读确认）';
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="write"]').onclick = async function () {
+        const target = !enabled.checked;
+        try {
+          const value = await client.setDisplayCap(target);
+          enabled.checked = value;
+          result.textContent = value ? '已启用（写入并回读确认）' : '已关闭（写入并回读确认）';
+          toast('仪表显示修复已更新');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      client.readDisplayCap().then(function (value) {
+        enabled.checked = value;
+        result.textContent = value ? '已启用（回读确认）' : '已关闭（回读确认）';
+      }).catch(function (error) {
+        result.textContent = '读取失败：' + error.message;
+      });
+    }
+  );
+}
+
+/* ------------------------------ 油门爆闪 ------------------------------ */
+function openThrottleFlashDialog() {
+  openSheet(
+    sheetHeader('油门爆闪', 'F2 设置 / F3 实时输入。启用前必须先校准两个端点。') +
+    '<div class="switch-row" style="padding-top:0"><div><div class="switch-label">启用油门爆闪</div></div>' +
+    '<label class="switch"><input type="checkbox" id="enabled"><i></i></label></div>' +
+    '<label class="field"><span>触发阈值（%）</span><input type="number" id="threshold" min="0" max="100" value="50"></label>' +
+    '<label class="field"><span>输入来源</span><select id="source">' +
+    '<option value="0">0 · MCU 手柄（0-255）</option>' +
+    '<option value="1">1 · 本地 AD 通道（0-65535）</option>' +
+    '<option value="2">2 · VCU CAN AD（0-65535）</option></select></label>' +
+    '<label class="field"><span>颜色</span><input type="color" id="color" value="#ff69b4"></label>' +
+    '<div class="monitor"><div><span>松开端点</span><strong id="released">—</strong></div>' +
+    '<div><span>满油门端点</span><strong id="full">—</strong></div>' +
+    '<div><span>MCU 手柄</span><strong id="mcu">—</strong></div>' +
+    '<div><span>本地 AD</span><strong id="local">—</strong></div>' +
+    '<div><span>VCU AD</span><strong id="vcu">—</strong></div>' +
+    '<div><span>有效位</span><strong id="mask">—</strong></div></div>' +
+    actionRow([{ id: 'read', label: '读设置', cls: 'btn-ghost' }, { id: 'inputs', label: '读输入', cls: 'btn-ghost' }]) +
+    actionRow([{ id: 'cal0', label: '校准为松开', cls: 'btn-quiet' }, { id: 'cal1', label: '校准为满油门', cls: 'btn-quiet' }]) +
+    actionRow([{ id: 'write', label: '写入设置', cls: 'btn-primary' }]) +
+    '<p class="note" id="result" style="margin-top:10px">尚未读取。</p>',
+    function (sheet) {
+      const enabled = sheet.querySelector('#enabled');
+      const threshold = sheet.querySelector('#threshold');
+      const source = sheet.querySelector('#source');
+      const color = sheet.querySelector('#color');
+      const result = sheet.querySelector('#result');
+      let releasedRaw = 0;
+      let fullRaw = 0;
+
+      const colorParts = function () {
+        return [parseInt(color.value.substr(1, 2), 16), parseInt(color.value.substr(3, 2), 16),
+          parseInt(color.value.substr(5, 2), 16)];
+      };
+      const fill = function (s) {
+        enabled.checked = s.enabled;
+        threshold.value = s.thresholdPercent;
+        source.value = String(s.source);
+        color.value = '#' + hex2(s.red) + hex2(s.green) + hex2(s.blue);
+        releasedRaw = s.releasedRaw;
+        fullRaw = s.fullThrottleRaw;
+        $('released').textContent = String(releasedRaw);
+        $('full').textContent = String(fullRaw);
+      };
+      const build = function () {
+        const rgb = colorParts();
+        return ThrottleLightingProtocol.settings(enabled.checked, Number(threshold.value),
+          Number(source.value), rgb[0], rgb[1], rgb[2], releasedRaw, fullRaw);
+      };
+      sheet.querySelector('[data-act="read"]').onclick = async function () {
+        try {
+          fill(await client.readThrottleFlash());
+          result.textContent = '设置已读取。';
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="inputs"]').onclick = async function () {
+        try {
+          const inputs = await client.readThrottleInputs();
+          $('mcu').textContent = String(inputs.mcuHandle);
+          $('local').textContent = String(inputs.localHandleAd);
+          $('vcu').textContent = String(inputs.vcuCanHandleAd);
+          $('mask').textContent = '0x' + inputs.validMask.toString(16).toUpperCase();
+          result.textContent = '输入已刷新（5V AD=' + inputs.vcu5vAd + '）';
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      const calibrate = async function (asFull) {
+        try {
+          const inputs = await client.readThrottleInputs();
+          const index = Number(source.value);
+          const value = index === 0 ? inputs.mcuHandle
+            : index === 1 ? inputs.localHandleAd : inputs.vcuCanHandleAd;
+          if (asFull) fullRaw = value; else releasedRaw = value;
+          $('released').textContent = String(releasedRaw);
+          $('full').textContent = String(fullRaw);
+          result.textContent = (asFull ? '满油门端点' : '松开端点') + ' 已设为 ' + value + '（尚未写入车辆）';
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+      sheet.querySelector('[data-act="cal0"]').onclick = function () { calibrate(false); };
+      sheet.querySelector('[data-act="cal1"]').onclick = function () { calibrate(true); };
+      sheet.querySelector('[data-act="write"]').onclick = async function () {
+        try {
+          fill(await client.setThrottleFlash(build()));
+          result.textContent = '设置已写入并回读一致。';
+          toast('油门爆闪设置已写入');
+        } catch (error) { result.textContent = error.message; toast(error.message, true); }
+      };
+    }
+  );
+}
+
+/* ------------------------------ Wi-Fi 信息 ------------------------------ */
+function openWifiDialog() {
+  openSheet(
+    sheetHeader('车机 Wi-Fi 信息', '只读取 SSID / 密码 / IP，不做任何写入。') +
+    '<dl><div class="kv"><dt>SSID</dt><dd id="ssid">—</dd></div>' +
+    '<div class="kv"><dt>密码</dt><dd id="pass">—</dd></div>' +
+    '<div class="kv"><dt>IP</dt><dd id="ip">—</dd></div></dl>' +
+    actionRow([{ id: 'read', label: '读取', cls: 'btn-primary' }, { id: 'close', label: '关闭', cls: 'btn-quiet' }]) +
+    '<p class="note" style="margin-top:10px">浏览器无法在 HTTPS 页面内访问车机 SoftAP 的 HTTP 接口，因此这里只提供信息读取，刷写仍走蓝牙 IAP。</p>',
+    function (sheet) {
+      sheet.querySelector('[data-act="close"]').onclick = closeSheet;
+      sheet.querySelector('[data-act="read"]').onclick = async function () {
+        try {
+          const info = await client.readTftWifiInfo();
+          $('ssid').textContent = info.ssid;
+          $('pass').textContent = info.password || '（空）';
+          $('ip').textContent = info.ip;
+        } catch (error) {
+          toast(error.message, true);
+          $('ssid').textContent = error.message;
+        }
+      };
+    }
+  );
+}
+
+/* ------------------------------ 免责声明 ------------------------------ */
+function showDisclaimer(force) {
+  if (!force && localStorage.getItem(STORAGE.notice) === '1') {
+    initAfterNotice();
+    return;
+  }
+  openSheet(
+    sheetHeader('使用前请阅读', '本工具会直接改写车辆固件，请确认你已了解风险。') +
+    '<div class="body">' +
+    '<p>1. 刷写固件可能让车辆无法启动、功能异常或失去保修，严重时可能引发事故。</p>' +
+    '<p>2. 请仅在私人场地、车辆停稳、电量充足、手机不锁屏的条件下操作；刷写期间断电是变砖的主要原因。</p>' +
+    '<p>3. 解除限速、修改仪表显示等行为可能违反当地道路交通法规，后果由使用者自行承担。</p>' +
+    '<p>4. 本页面不会上传车辆数据；固件从公开源下载后在本机校验并直接写入。</p>' +
+    '<p>5. 应用移植自 EVWD1337/NinebotDebug（MIT 许可），仅供个人使用。</p>' +
+    '</div>' +
+    actionRow([{ id: 'agree', label: '我已了解，继续', cls: 'btn-primary' }]),
+    function (sheet) {
+      sheet.querySelector('[data-act="agree"]').onclick = function () {
+        localStorage.setItem(STORAGE.notice, '1');
+        closeSheet();
+        initAfterNotice();
+      };
+    },
+    { dismissible: false }
+  );
+}
+
+/* ------------------------------ 初始化 ------------------------------ */
+function initTabs() {
+  const buttons = Array.prototype.slice.call(document.querySelectorAll('nav.tabs button'));
+  buttons.forEach(function (button) {
+    button.onclick = function () {
+      buttons.forEach(function (item) { item.classList.remove('active'); });
+      button.classList.add('active');
+      ['vehicle', 'firmware', 'settings'].forEach(function (name) {
+        $('page-' + name).classList.toggle('active', name === button.dataset.tab);
+      });
+    };
+  });
+}
+
+function bindFirmwareButtons() {
+  $('btnDisStock').onclick = function () {
+    flashAsset('dis', FirmwareSelection.stock(state.profile), 'DIS 原厂恢复 · ' + state.profile);
+  };
+  $('btnTftStock').onclick = function () {
+    flashAsset('tft', FirmwareSelection.tft(state.profile), 'TFT 原厂恢复 · ' + state.profile);
+  };
+  $('btnDisSpeed').onclick = function () {
+    flashAsset('dis', FirmwareSelection.speed(state.profile), 'DIS 速度解锁 · ' + state.profile);
+  };
+  $('btnMz3Speed').onclick = function () {
+    flashAsset('dis', ASSETS.MZ3_TOGGLE, 'MZ3 可控速度显示固件');
+  };
+  $('btnF2zRescue').onclick = function () {
+    flashAsset('dis', ASSETS.F2Z_RESCUE, 'F2z 救砖固件');
+  };
+  $('btnTftEgg').onclick = function () {
+    const asset = state.profile === PROFILE.MZMIX2024 ? ASSETS.MZMIX_TFT_MENU
+      : state.profile === PROFILE.MZ3_30 ? ASSETS.MZ3_TFT_EGG
+        : FirmwareSelection.tft(state.profile);
+    flashAsset('tft', asset, 'TFT 彩蛋/菜单 · ' + state.profile);
+  };
+
+  $('btnPickFile').onclick = function () { $('fileInput').click(); };
+  $('fileInput').onchange = async function (event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      state.fileBytes = bytes;
+      state.fileName = file.name;
+      $('fileNote').textContent = file.name + ' · ' + bytes.length + ' 字节（未校验 SHA-256）';
+      updateGating();
+    } catch (error) {
+      toast('读取文件失败：' + error.message, true);
+    }
+  };
+  $('btnWriteDisFile').onclick = function () { flashLocalFile('dis'); };
+  $('btnWriteTftFile').onclick = function () { flashLocalFile('tft'); };
+}
+
+function bindDiagnosticButtons() {
+  $('btnPBreath').onclick = openPBreathDialog;
+  $('btnLightParking').onclick = function () { openLightingDialog(LightingProtocol.PARKING); };
+  $('btnLightRunning').onclick = function () { openLightingDialog(LightingProtocol.RUNNING); };
+  $('btnPowerDiag').onclick = openPowerDiagnosticDialog;
+  $('btnPowerPeak').onclick = openPowerPeakDialog;
+  $('btnDisplayCap').onclick = openDisplayCapDialog;
+  $('btnThrottleFlash').onclick = openThrottleFlashDialog;
+  $('btnWifiInfo').onclick = openWifiDialog;
+  $('mz3Toggle').onchange = function (event) { toggleMz3(event.target.checked); };
+}
+
+function bindConnectionButtons() {
+  $('btnConnect').onclick = function () { connectVehicle(false); };
+  $('btnRescan').onclick = function () { connectVehicle(true); };
+  $('btnPair').onclick = pairVehicle;
+  $('btnDisconnect').onclick = async function () {
+    await client.disconnect('用户断开连接', true);
+    state.connected = false;
+    state.authenticated = false;
+    updateGating();
+  };
+}
+
+function bindSettings() {
+  const baseInput = $('firmwareBase');
+  baseInput.value = localStorage.getItem(STORAGE.base) || DEFAULT_FIRMWARE_BASE;
+  $('btnSaveBase').onclick = function () {
+    const value = baseInput.value.trim();
+    if (!/^https?:\/\//i.test(value)) { toast('地址必须以 http(s):// 开头', true); return; }
+    localStorage.setItem(STORAGE.base, value.endsWith('/') ? value : value + '/');
+    firmwareCache.clear();
+    toast('固件源已保存');
+  };
+  $('btnResetBase').onclick = function () {
+    localStorage.removeItem(STORAGE.base);
+    baseInput.value = DEFAULT_FIRMWARE_BASE;
+    firmwareCache.clear();
+    toast('已恢复默认固件源');
+  };
+
+  const chunkToggle = $('chunkToggle');
+  chunkToggle.checked = localStorage.getItem(STORAGE.chunk) !== '0';
+  client.chunkedWrite = chunkToggle.checked;
+  chunkToggle.onchange = function () {
+    client.chunkedWrite = chunkToggle.checked;
+    localStorage.setItem(STORAGE.chunk, chunkToggle.checked ? '1' : '0');
+  };
+
+  const fastToggle = $('fastToggle');
+  fastToggle.checked = localStorage.getItem(STORAGE.fast) === '1';
+  client.fastMode = fastToggle.checked;
+  fastToggle.onchange = function () {
+    client.fastMode = fastToggle.checked;
+    localStorage.setItem(STORAGE.fast, fastToggle.checked ? '1' : '0');
+    log('DIS 高速包模式：' + (fastToggle.checked ? '开启（224B）' : '关闭（128B）'));
+  };
+
+  $('btnSaveKey').onclick = function () {
+    if (!state.currentKey || !state.identity) return;
+    saveKeyForDevice(state.identity.serial, state.currentKey);
+    toast('密钥已保存到本机');
+  };
+  $('btnDropKey').onclick = function () {
+    localStorage.removeItem(STORAGE.keys);
+    refreshKeyInfo();
+    toast('已删除本机密钥');
+  };
+
+  $('btnCopyLog').onclick = async function () {
+    const text = state.logLines.join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('记录已复制');
+    } catch (error) {
+      toast('复制失败，请手动选择文本', true);
+    }
+  };
+  $('btnClearLog').onclick = function () {
+    state.logLines = [];
+    $('log').textContent = '';
+  };
+}
+
+function initEnvironmentInfo() {
+  const hasBluetooth = !!navigator.bluetooth;
+  $('envInfo').textContent = hasBluetooth ? 'Web Bluetooth 可用' : '缺少 Web Bluetooth';
+  $('brandSub').textContent = hasBluetooth ? 'Web Bluetooth · Bluefy' : '请用 Bluefy 打开';
+  if (!hasBluetooth) {
+    log('当前浏览器没有 navigator.bluetooth。iOS 需在 Bluefy 中以 HTTPS 打开本页面。');
+    $('deviceMeta').textContent = '请用 Bluefy 打开本页面';
+  }
+  log('NinebotDebug Web 2.9.1 已启动；ua=' + navigator.userAgent);
+}
+
+function initAfterNotice() {
+  fillProfileSelect();
+  refreshProfileUi();
+  bindConnectionButtons();
+  bindFirmwareButtons();
+  bindDiagnosticButtons();
+  bindSettings();
+  initEnvironmentInfo();
+  refreshKeyInfo();
+  updateGating();
+  log('页面就绪：profile=' + state.profile);
+}
+
+function boot() {
+  initTabs();
+  showDisclaimer(false);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+
+</script>
+</body>
+</html>
