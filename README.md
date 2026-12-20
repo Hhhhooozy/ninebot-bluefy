@@ -4,6 +4,18 @@
 > 原始工程：<https://github.com/EVWD1337/NinebotDebug>（Android / Java 应用，MIT 许可）。
 > 原作者：**EVWD1337** 及该仓库的贡献者。本仓库仅做协议与界面的 Web Bluetooth 等价实现，供个人自用。
 
+**在线使用（iPhone 用 Bluefy 打开）：<https://hhhhooozy.github.io/ninebot-bluefy/>**
+
+## 归属（共创署名）
+
+| 角色 | 署名 |
+| --- | --- |
+| 原作者 / 原始 Android 工程 | **EVWD1337** — <https://github.com/EVWD1337/NinebotDebug> |
+| 本 iOS 网页移植版 | **Hhhhooozy** — 本仓库 `index.html` |
+| 许可 | MIT（沿用原始项目） |
+
+本仓库的加密协议、指令格式、寄存器定义、固件白名单与界面文案，全部来自原作者的 Android 工程；移植版只把它们改写为可在 iPhone 浏览器中运行的 Web Bluetooth 实现，原作者及原仓库贡献者的著作权与署名权完整保留。若原作者希望本仓库改名、下线或合并回主仓库，请开 Issue 说明。
+
 ---
 
 ## 这是什么
