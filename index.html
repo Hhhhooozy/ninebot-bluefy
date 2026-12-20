@@ -789,13 +789,29 @@ details.block[open] > summary::after { transform: rotate(-135deg); }
     <div class="card">
       <div class="card-title">关于</div>
       <dl>
-        <div class="kv"><dt>应用</dt><dd>Ninebot Debug</dd></div>
+        <div class="kv"><dt>应用</dt><dd>Ninebot Debug · iOS 网页移植版</dd></div>
         <div class="kv"><dt>版本</dt><dd>2.9.1 · Web 移植</dd></div>
+        <div class="kv"><dt>形态</dt><dd>单文件网页，用 Bluefy 在 iPhone 上运行，无需安装 App</dd></div>
+        <div class="kv"><dt>原作者</dt><dd>EVWD1337</dd></div>
+        <div class="kv"><dt>原始项目</dt><dd><a href="https://github.com/EVWD1337/NinebotDebug" target="_blank" rel="noopener" style="color:#ee4b58;text-decoration:none">EVWD1337/NinebotDebug</a>（Android / Java）</dd></div>
+        <div class="kv"><dt>本移植页</dt><dd><a href="https://github.com/Hhhhooozy/ninebot-bluefy" target="_blank" rel="noopener" style="color:#ee4b58;text-decoration:none">Hhhhooozy/ninebot-bluefy</a></dd></div>
+        <div class="kv"><dt>使用说明</dt><dd><a href="https://github.com/Hhhhooozy/ninebot-bluefy/blob/main/README.md" target="_blank" rel="noopener" style="color:#ee4b58;text-decoration:none">README（安装与操作步骤）</a></dd></div>
         <div class="kv"><dt>运行环境</dt><dd id="envInfo">检测中…</dd></div>
-        <div class="kv"><dt>原始项目</dt><dd><a href="https://github.com/EVWD1337/NinebotDebug" target="_blank" rel="noopener" style="color:#ee4b58;text-decoration:none">EVWD1337/NinebotDebug</a></dd></div>
-        <div class="kv"><dt>许可</dt><dd>MIT</dd></div>
+        <div class="kv"><dt>许可</dt><dd>MIT（沿用原始项目许可）</dd></div>
       </dl>
-      <p class="note" style="margin-top:12px">本页面是上述 Android 应用的 Web Bluetooth 移植版本，协议实现与固件白名单保持一致。</p>
+      <p class="note" style="margin-top:12px">本页面是 EVWD1337/NinebotDebug（Android 应用）的 iOS 网页移植版：原始工程为 Java 编写的安卓 App，本页用 Web Bluetooth 在 iPhone 的 Bluefy 浏览器中等价实现其 BLE 加密握手、固件刷写与寄存器操作，协议实现与固件白名单与原始工程保持一致。页面本身不上传任何车辆数据。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">使用说明</div>
+      <div class="body" style="font-size:13px;color:#c6cedb">
+        <p><b>1. 环境</b>　iPhone 安装 Bluefy（Web BLE Browser）；用本页面的 https 地址打开，<b>不要用 Safari</b>（Safari 不支持 Web Bluetooth）。车辆通电、仪表点亮，先把九号官方 App 从后台彻底退出，避免抢占蓝牙。</p>
+        <p><b>2. 连接</b>　点「连接车辆」→ 在系统弹窗里选择你的车（名称一般是车辆序列号）→ 成功后会显示车型与固件版本。</p>
+        <p><b>3. 首次配对</b>　按提示在限定时间内按车辆按键确认，握手成功后密钥会存在本机；之后可直接「密钥登录」，不必再按键。也可以手动填入已有密钥。</p>
+        <p><b>4. 刷写</b>　在「固件」页先选车型方案，确认固件与该方案匹配；点对应按钮后会先下载并用 SHA-256 校验，校验不通过不会写入。刷写期间保持页面在前台、不要锁屏、不要断开蓝牙，完成后车辆会重启。</p>
+        <p><b>5. 诊断</b>　灯效 / 呼吸灯 / 油门爆闪 / 功率诊断 / 功率峰值 / 显示修复 / MZ3 速度显示切换等寄存器操作，需要先刷入支持对应功能的固件才会响应。</p>
+        <p><b>已知限制</b>　TFT 的 Wi‑Fi 高速刷写未移植（https 页面无法请求车机 http 热点，被浏览器拦截），刷写统一走蓝牙；DIS 224B 高速包需要 MTU≥240，iOS 上默认关闭。</p>
+      </div>
     </div>
 
     <div class="card">
@@ -4123,7 +4139,7 @@ function showDisclaimer(force) {
     '<p>2. 请仅在私人场地、车辆停稳、电量充足、手机不锁屏的条件下操作；刷写期间断电是变砖的主要原因。</p>' +
     '<p>3. 解除限速、修改仪表显示等行为可能违反当地道路交通法规，后果由使用者自行承担。</p>' +
     '<p>4. 本页面不会上传车辆数据；固件从公开源下载后在本机校验并直接写入。</p>' +
-    '<p>5. 应用移植自 EVWD1337/NinebotDebug（MIT 许可），仅供个人使用。</p>' +
+    '<p>5. 本页是 Ninebot Debug 的 iOS（Bluefy）网页移植版，原始 Android 工程作者 EVWD1337（MIT 许可），仅供个人使用；使用说明见「设置 → 使用说明」。</p>' +
     '</div>' +
     actionRow([{ id: 'agree', label: '我已了解，继续', cls: 'btn-primary' }]),
     function (sheet) {
